@@ -325,8 +325,8 @@ namespace Tripper {
             bool handedOff=false;
             try{
                 installingManager=true;
-                string prompt=Tr("tripper plugin manager "+release.Number+"을 받아 다시 열까요?\n플러그인과 설정은 그대로 유지됩니다.",
-                    "Update and reopen tripper plugin manager "+release.Number+"?\nYour plug-ins and settings stay in place.");
+                string prompt=Tr("tripper plugin manager "+release.Number+" 버전으로 업데이트하고 다시 열까요?\n플러그인과 설정은 그대로 유지됩니다. Windows에서 실행 여부를 한 번 더 물을 수 있습니다.",
+                    "Update and reopen tripper plugin manager "+release.Number+"?\nYour plug-ins and settings stay in place. Windows may ask for confirmation before opening.");
                 if(MessageBox.Show(this,prompt,"tripper",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
                     MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Emit("managerDone",new{error="cancelled"});return;}
                 plan=ManagerInstall.Create(Path.GetDirectoryName(Application.ExecutablePath));

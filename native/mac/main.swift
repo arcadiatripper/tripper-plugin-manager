@@ -160,6 +160,8 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             checkNow(false)
             for(let i=0;i<450&&checking;i++)await pause(100)
             if(checking||!lastCheck||Object.values(checks).some(c=>c.error))throw Error(JSON.stringify(checks))
+            for(let i=0;i<380&&manager.busy;i++)await pause(100)
+            if(manager.busy||manager.checkError||!manager.version||(!manager.available&&manager.version!==TPM.version))throw Error('manager feed '+JSON.stringify(manager))
             const savedTime=lastCheck
             checks={};feeds={...bundled};lastCheck=0;readCache()
             if(lastCheck!==savedTime||!feedIDs.every(id=>checks[id]?.at))throw Error('cache restore')

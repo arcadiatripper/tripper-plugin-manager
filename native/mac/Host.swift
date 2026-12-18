@@ -188,7 +188,7 @@ private extension Host {
         let ko = !prefs.contains("\"language\":\"en\"")
         let alert=NSAlert()
         alert.messageText=ko ? "매니저를 업데이트하고 다시 열까요?":"Update and reopen the manager?"
-        alert.informativeText=ko ? "tripper plugin manager \(release.number)을 받아 이 앱만 교체합니다. 플러그인과 설정은 그대로 유지됩니다." :
+        alert.informativeText=ko ? "tripper plugin manager \(release.number) 버전으로 업데이트합니다. 플러그인과 설정은 그대로 유지됩니다." :
             "Download tripper plugin manager \(release.number) and replace this app. Your plug-ins and settings stay in place."
         alert.addButton(withTitle:ko ? "업데이트":"Update")
         alert.addButton(withTitle:ko ? "취소":"Cancel")

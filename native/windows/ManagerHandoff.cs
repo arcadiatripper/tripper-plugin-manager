@@ -55,18 +55,26 @@ namespace Tripper {
                 using(var mutex=new Mutex(true,MutexName,out bool alone)){
                     if(!alone)throw new IOException();
                     if(ManagerInstall.Digest(plan.Original)!=ManagerInstall.Digest(plan.Helper))throw new IOException();
+                    plan.Apply(()=>{
+                        // The single-instance name must only become free once every file is in place.
+                        mutex.Dispose();
+                        Report("Files exchanged, opening in Windows");
+                        using(var me=Process.GetCurrentProcess())
+                        using(var next=Process.Start(new ProcessStartInfo(plan.Original,"--updated "+plan.Id+" "+me.Id){
+                            WorkingDirectory=plan.Home,UseShellExecute=true})){
+                            if(next==null || next.WaitForExit(1500))throw new IOException("New manager did not stay open");
+                            Report("Reopened manager");
+                        }
+                    });
                 }
-                plan.Apply(()=>{
-                    Report("Files exchanged, opening in Windows");
-                    using(var me=Process.GetCurrentProcess())
-                    using(var next=Process.Start(new ProcessStartInfo(plan.Original,"--updated "+plan.Id+" "+me.Id){
-                        WorkingDirectory=plan.Home,UseShellExecute=true})){
-                        if(next==null || next.WaitForExit(1500))throw new IOException("New manager did not stay open");
-                        Report("Reopened manager");
-                    }
-                });
                 plan.DiscardDownloads();
                 return 0;
+            }catch(System.ComponentModel.Win32Exception error) when(stopped && error.NativeErrorCode==1223){
+                // Apply rethrows the original cancellation only when rollback succeeded.
+                plan.DiscardDownloads();
+                Warn("업데이트를 취소해 기존 매니저를 복원했습니다. 매니저를 다시 열어 주세요.\n"+
+                     "Update cancelled. Reopen the previous manager in its original folder.");
+                return 15;
             }catch(Exception error){
                 Report(error.ToString());
                 if(stopped)Warn("업데이트를 마치지 못했습니다. 매니저 폴더와 다음 위치의 복구 파일을 확인해 주세요.\n"+
