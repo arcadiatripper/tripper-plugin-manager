@@ -7,7 +7,11 @@ using Tripper;
 class ManagerTrial {
     [STAThread]
     static int Main(string[] args){
-        if(args.Length==2 && args[0]=="--finish-update")return ManagerHandoff.Finish(int.Parse(args[1]));
+        if(args.Length==2 && args[0]=="--finish-update"){
+            var log=Path.Combine(Directory.GetParent(Path.GetDirectoryName(Application.ExecutablePath)).FullName,"handoff.log");
+            ManagerHandoff.Report=message=>File.AppendAllText(log,message+Environment.NewLine);
+            return ManagerHandoff.Finish(int.Parse(args[1]));
+        }
         string home=Path.GetDirectoryName(Application.ExecutablePath);
         if(!File.Exists(Path.Combine(home,"trial-only.txt")))return 1;
         var release=File.ReadAllText(Path.Combine(home,"trial.json"));

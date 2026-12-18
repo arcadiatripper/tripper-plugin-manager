@@ -79,7 +79,12 @@ if ($UpdateTest) {
         if ((Test-Path "$Harness/reopened.txt") -and !(Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { break }
         Start-Sleep -Milliseconds 100
     }
-    if (!(Test-Path "$Harness/reopened.txt") -or (Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { throw 'No restart or incomplete cleanup.' }
+    if (Test-Path "$Harness/handoff.log") { Get-Content "$Harness/handoff.log" }
+    if (!(Test-Path "$Harness/reopened.txt") -or (Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) {
+        Get-Process -Name 'Update','tripper plugin manager' -ErrorAction SilentlyContinue | Format-Table Name,Id,MainWindowTitle
+        Get-ChildItem "$Harness" -Recurse -File | ForEach-Object { Write-Host $_.FullName.Substring($Harness.FullName.Length) }
+        throw 'No restart or incomplete cleanup.'
+    }
     if ((Get-FileHash "$Harness/tripper plugin manager.exe").Hash -ne (Get-FileHash "$Trial/tripper plugin manager.exe").Hash) { throw 'Wrong executable after restart.' }
     if ((Get-Content -LiteralPath "$Harness/tripper plugin manager.exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Missing internet mark.' }
     Write-Host 'PASS Windows signed update, app exit, replacement, restart, internet mark and cleanup.'

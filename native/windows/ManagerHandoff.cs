@@ -9,6 +9,7 @@ namespace Tripper {
     // A temporary copy of this app waits for the original process to release WebView2 and its DLLs.
     // Paths come from the running binary, never a command-line destination or a web message.
     internal static class ManagerHandoff {
+        internal static Action<string> Report=message=>{};
         internal const string MutexName=@"Local\TripperPluginManager.02";
         static string Signal(ManagerInstall work){return @"Local\"+work.Id;}
         static string Home {get{return Path.GetDirectoryName(Application.ExecutablePath);}}
@@ -44,24 +45,29 @@ namespace Tripper {
                     var release=ManagerUpdate.Verified(File.ReadAllText(plan.Manifest));
                     if(release==null || !release.Available)return 12;
                     plan.Prepare(release,Transfer.MarkInternet);
+                    Report("Verified staged files");
                     ready.Set();
                     if(!old.WaitForExit(60000))return 13;
                     stopped=true;
+                    Report("Old manager exited");
                 }
                 using(var mutex=new Mutex(true,MutexName,out bool alone)){
                     if(!alone)throw new IOException();
                     if(ManagerInstall.Digest(plan.Original)!=ManagerInstall.Digest(plan.Helper))throw new IOException();
                 }
                 plan.Apply(()=>{
+                    Report("Files exchanged, opening in Windows");
                     using(var me=Process.GetCurrentProcess())
                     using(var next=Process.Start(new ProcessStartInfo(plan.Original,"--updated "+plan.Id+" "+me.Id){
                         WorkingDirectory=plan.Home,UseShellExecute=true})){
-                        if(next==null || next.WaitForExit(1500))throw new IOException();
+                        if(next==null || next.WaitForExit(1500))throw new IOException("New manager did not stay open");
+                        Report("Reopened manager");
                     }
                 });
                 plan.DiscardDownloads();
                 return 0;
-            }catch{
+            }catch(Exception error){
+                Report(error.ToString());
                 if(stopped)MessageBox.Show("업데이트를 마치지 못했습니다. 매니저 폴더를 확인해 주세요.\n"+
                     "Update failed. Check the manager folder and recovery files in\n"+plan.Work,"tripper");
                 return 14;
