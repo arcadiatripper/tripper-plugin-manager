@@ -2,6 +2,12 @@
 
 [홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0)
 
+## 매니저 업데이트
+
+**설정 → 업데이트 → 매니저 업데이트**에서 새 버전을 확인하세요. **업데이트**를 누르고 확인하면 매니저만 교체하고 다시 엽니다. 플러그인과 설정은 그대로 유지됩니다. **자동 확인**을 수동으로 바꾸면 직접 확인할 때만 새 버전을 조회합니다.
+
+운영체제에서 앱을 열지 물어볼 수 있습니다. 쓰기 권한이 없거나 앱을 열 수 없으면 [공식 다운로드](https://arcadiatripper.com/ko/updater/)에서 파일과 출처를 확인하세요.
+
 ## flipper 받기
 
 1. 사용 중인 컴퓨터에 맞는 매니저 ZIP을 풀어 주세요.
@@ -22,6 +28,12 @@
 - flipper 0.9.0 Beta는 직접 선택해서 받습니다. flipper의 첫 정식판 확인은 선택 사항입니다. 베타 다운로드에는 이 설정이 필요하지 않습니다.
 - 앱은 설치된 플러그인의 이름과 형식, 버전을 기기에서 확인합니다. 목록을 외부로 보내지 않습니다. 공개 목록과 배포 정보를 갱신할 때는 각 정보 제공처에 연결됩니다. 기본 확인 주기는 하루 한 번이며 설정에서 수동으로 바꿀 수 있습니다.
 - 다른 제작자의 플러그인도 각 제작자의 설치 방법과 이용 조건을 확인해 주세요. 매니저를 사용하지 않아도 [flipper를 직접 받으실 수 있습니다](https://arcadiatripper.com/ko/flipper/#download).
+
+## Update the manager
+
+Choose **Settings → Updates → Manager update**. If an update is available, choose **Update** and confirm to replace and reopen the manager. Your plug-ins and preferences stay in place. Set **Check automatically** to **Manually** for on-demand checks only.
+
+Your operating system may ask before opening the updated app. If the folder is read-only or launch is blocked, check the file and its origin on the [official download page](https://arcadiatripper.com/en/updater/).
 
 ## Download flipper
 

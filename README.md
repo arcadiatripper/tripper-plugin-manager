@@ -1,10 +1,10 @@
 # tripper plugin manager · 0.2.0
 
-설치된 플러그인의 버전을 확인하고 원하는 파일을 받는 한국어·영어 데스크톱 앱입니다. flipper 0.9.0 Beta를 직접 내려받을 수 있습니다. 설치와 교체는 사용자가 결정합니다.
+설치한 플러그인의 버전을 확인하고 원하는 파일을 받는 한국어·영어 데스크톱 앱입니다. flipper 0.9.0 Beta를 받을 수 있습니다. **설정 → 업데이트 → 매니저 업데이트**에서 매니저 자체를 업데이트할 수 있습니다. 플러그인 설치와 교체는 직접 진행해 주세요.
 
 [다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0) · [시작하기 · Getting started](docs/START.md) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
 
-Browse instruments and effects, compare installed versions and download files for your computer. The optional flipper beta is separate from stable update checks. This app does not run installers.
+Browse instruments and effects, compare versions and download files. To update the app itself, open **Settings → Updates → Manager update**. The manager asks before replacing itself. It does not install plug-ins or run their installers.
 
 [홈페이지](https://arcadiatripper.com/ko/updater/) · [Website](https://arcadiatripper.com/en/updater/)
 
@@ -39,7 +39,7 @@ sh tools/build-mac.sh
 Use PowerShell and a .NET SDK. The script retrieves the pinned reference assemblies and WebView2 SDK from NuGet, verifies the package hashes, and creates `build/windows`. The managed tests require the .NET 10 SDK. The desktop test also needs WebView2 Runtime.
 
 ```powershell
-.\tools\build-windows.ps1 -Test
+.\tools\build-windows.ps1 -Test -UpdateTest
 dotnet run --project tests/TransferChecks.csproj -c Release
 ```
 

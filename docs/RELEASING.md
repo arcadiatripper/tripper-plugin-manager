@@ -1,0 +1,11 @@
+# Manager release checks
+
+Manager updates have their own signed release record. The flipper beta files and the third-party catalog cannot trigger a manager update.
+
+1. Choose a three-component version and a strictly increasing internal build (1–65534). The version must never decrease. Keep the two native ManagerUpdate files, Mac bundle metadata, Windows AssemblyVersion and AssemblyFileVersion, core.js, User-Agent, package checks, fixtures and download links consistent. A release with the same version must still use a higher build to be offered.
+2. Build the two desktop packages. Run the native tests and check the Windows handoff in an isolated folder. Keep the application, notices and quick start guide in a single top-level directory named after the ZIP. Use regular files, no links or extra hidden files. Use the same platform suffixes as this release. Keep the executable names and bundle identifier unchanged.
+3. For the two final ZIPs run `node tools/sign-update.cjs /private/path/key.pem /path/to/zips VERSION BUILD /temporary/manager-update.json`. The private P-256 key must be stored separately, outside the checkout. Only the public key belongs in source. Check that the signed lengths and SHA-256 values match the ZIPs. Keep the previous record available for recovery.
+4. Upload the exact tested files and SHA256SUMS.txt to the official release. Fetch both packages back and verify the contents before publishing manager-update.json at the root of main. Confirm that both desktop hosts accept the published record. A separate Windows approval prompt or a macOS launch restriction can still apply. Never remove operating system security markings.
+5. The app requests the signed record on the chosen schedule or when asked. A user must confirm replacement. Test failure and cancellation on disposable copies. Keep a link to the official downloads for computers where the app cannot be replaced in place.
+
+The signed UTF-8 payload is `tripper-manager-v1|VERSION|BUILD|MAC_BYTES|MAC_SHA256|WIN_BYTES|WIN_SHA256`. It contains no URLs or commands. The JSON envelope holds the payload as `release` and the Base64-encoded P-256/SHA-256 signature in IEEE P1363 format as `signature`. A lost key requires manual redistribution with a new trust anchor.
