@@ -12,6 +12,18 @@ import CryptoKit
             guard ok else{print("FAIL: "+description);exit(1)}
             tests+=1
         }
+        func fixture(_ name:String)throws->String {try String(contentsOfFile:"build/updates-test/"+name,encoding:.utf8)}
+        let publicKey=try fixture("public.txt")
+        let latest=try fixture("new.json")
+        let release=ManagerUpdate.verified(latest,key:publicKey)
+        expect(release?.available==true && release?.bytes==1025 && release?.hash==String(repeating:"a",count:64),"manager Mac fields")
+        expect(release?.source.absoluteString=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-macOS-universal.zip","fixed manager location")
+        expect(ManagerUpdate.verified(latest)==nil,"reject unrelated key")
+        expect(ManagerUpdate.verified(try fixture("same-version.json"),key:publicKey)?.available==true,"build update")
+        expect(ManagerUpdate.verified(try fixture("current.json"),key:publicKey)?.available==false,"no repeat")
+        for bad in try fixture("reject.txt").components(separatedBy:"\n"){
+            expect(ManagerUpdate.verified(bad,key:publicKey)==nil,"invalid manager manifest")
+        }
         let library=root.appendingPathComponent("Library")
         let sub=library.appendingPathComponent("Vendor")
         let bundle=sub.appendingPathComponent("Dexed.vst3")

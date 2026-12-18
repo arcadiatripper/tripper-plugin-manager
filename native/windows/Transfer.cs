@@ -79,7 +79,7 @@ namespace Tripper {
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true)]
         static extern SafeFileHandle CreateFileW(string name,uint desiredAccess,uint shareMode,IntPtr attributes,
             uint creationDisposition,uint flagsAndAttributes,IntPtr templateFile);
-        static void MarkInternet(string path) {
+        internal static void MarkInternet(string path) {
             // A failed Zone.Identifier write fails closed on unsupported volumes.
             using(var handle=CreateFileW(path+":Zone.Identifier",0x40000000,0,IntPtr.Zero,2,0x80,IntPtr.Zero)) {
                 if(handle.IsInvalid)throw new IOException("Zone information unavailable");
@@ -118,7 +118,7 @@ namespace Tripper {
             string name=asset?Sources.FileName(url):null;
             if(!Sources.Https(url)||limit<=0||limit>=2147483648L ||
               (asset?(name==null || directory==null || !Regex.IsMatch(hash,@"\A[0-9a-f]{64}\z")):
-                ((!notice&&!Sources.Feeds.ContainsValue(url.AbsoluteUri))||directory!=null)))return Fail("invalid");
+                ((!notice&&!Sources.Feeds.ContainsValue(url.AbsoluteUri)&&!(limit==2048&&url.OriginalString==ManagerUpdate.Feed))||directory!=null)))return Fail("invalid");
             string temp=null;
             bool writing=false;
             using(var life=CancellationTokenSource.CreateLinkedTokenSource(user)){

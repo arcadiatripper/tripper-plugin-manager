@@ -150,7 +150,19 @@ class PortableTests {
             }
         }
     }
+    static void UpdateChecks(){
+        string Fixture(string file)=>File.ReadAllText(Path.Combine("build","updates-test",file));
+        var key=Fixture("public.txt");
+        var release=ManagerUpdate.Verified(Fixture("new.json"),key);
+        Check(release!=null && release.Available && release.Bytes==2049 && release.Hash==new string('d',64),"manager Windows fields");
+        Check(release.Source.AbsoluteUri=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip","fixed manager location");
+        Check(ManagerUpdate.Verified(Fixture("new.json"))==null,"reject unrelated key");
+        Check(ManagerUpdate.Verified(Fixture("same-version.json"),key)?.Available==true,"build update");
+        Check(ManagerUpdate.Verified(Fixture("current.json"),key)?.Available==false,"no repeat");
+        foreach(var bad in Fixture("reject.txt").Split('\n'))Check(ManagerUpdate.Verified(bad,key)==null,"invalid manager manifest");
+    }
     static async Task<int> Main(string[] args){
+        UpdateChecks();
         string temp=Path.Combine(Path.GetTempPath(),"tripper-check-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
         try{await Run(temp);if(args.Contains("--live"))await Live(temp);return 0;}catch(Exception e){Console.WriteLine("FAIL "+e.Message);return 1;}

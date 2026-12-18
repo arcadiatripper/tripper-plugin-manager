@@ -28,7 +28,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleDevelopmentRegion</key><string>ko</string>
 <key>CFBundleLocalizations</key><array><string>ko</string><string>en</string></array>
 <key>CFBundleIconFile</key><string>Tripper.icns</string>
-<key>CFBundleVersion</key><string>20</string>
+<key>CFBundleVersion</key><string>21</string>
 <key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSFileQuarantineEnabled</key><true/>

@@ -19,7 +19,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:System.Reflection.AssemblyCompany("tripper")]
 [assembly:System.Reflection.AssemblyProduct("tripper plugin manager")]
 [assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.0.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.0.21")]
 
 namespace Tripper {
     internal static class Program {

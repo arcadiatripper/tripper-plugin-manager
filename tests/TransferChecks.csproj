@@ -9,5 +9,9 @@
     <Compile Include="Windows.cs" />
     <Compile Include="../native/windows/Inventory.cs" />
     <Compile Include="../native/windows/Transfer.cs" />
+    <Compile Include="../native/windows/ManagerUpdate.cs" />
   </ItemGroup>
+  <Target Name="UpdateFixtures" BeforeTargets="Build">
+    <Exec Command="node update-fixtures.cjs" />
+  </Target>
 </Project>
