@@ -1,0 +1,50 @@
+# tripper plugin manager · 0.2.0
+
+설치된 플러그인의 버전을 확인하고 원하는 파일을 받는 한국어·영어 데스크톱 앱입니다. flipper 0.9.0 Beta를 직접 내려받을 수 있습니다. 설치와 교체는 사용자가 결정합니다.
+
+[다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0) · [시작하기 · Getting started](docs/START.md) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
+
+Browse instruments and effects, compare installed versions and download files for your computer. The optional flipper beta is separate from stable update checks. This app does not run installers.
+
+## Platforms
+
+- macOS 12.3 or newer, Universal. The build is ad hoc signed and has no Apple notarization.
+- Windows 10/11 x64, .NET Framework 4.8 and Edge WebView2 Runtime. The build is unsigned.
+
+## Build and check
+
+The desktop apps share the local HTML, CSS and JavaScript interface. Their native hosts read plug-in metadata and handle downloads. Node.js 20 or newer is used for the catalog checks.
+
+```sh
+node tests/core.cjs
+node tests/beta-files.cjs
+```
+
+The second command also accepts a directory containing both official flipper ZIPs. It checks the exact byte counts and SHA-256 digests offered by the app.
+
+### Mac
+
+Use the Xcode command line tools from a Mac with the macOS SDK.
+
+```sh
+sh tests/mac.sh
+sh tools/build-mac.sh
+"tripper plugin manager.app/Contents/MacOS/Manager" --test
+```
+
+### Windows
+
+Use PowerShell and a .NET SDK. The script retrieves the pinned reference assemblies and WebView2 SDK from NuGet, verifies the package hashes, and creates `build/windows`. The managed tests require the .NET 10 SDK. The desktop test also needs WebView2 Runtime.
+
+```powershell
+.\tools\build-windows.ps1 -Test
+dotnet run --project tests/TransferChecks.csproj -c Release
+```
+
+On a Mac with the .NET 10 SDK, `sh tools/build-windows.sh` and `sh tests/windows.sh` build the Windows package and check the managed code and PE files. Run the desktop tests on Windows.
+
+### Optional integration checks
+
+`sh tests/mac.sh --live` or `sh tests/windows.sh --live` downloads the corresponding flipper beta into temporary storage and verifies the transfer without installing it. On Windows, run `node tests/beta-files.cjs` and append `-- --live` to the managed test command. Use `.\tests\on-windows.ps1 -Release <directory>` with the manager ZIP and its official `SHA256SUMS.txt` to test the packaged app.
+
+Third-party catalog data, fonts and runtime components are described in [NOTICES](docs/NOTICES.md).

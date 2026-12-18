@@ -1,0 +1,372 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Linq;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using Map=System.Collections.Generic.Dictionary<string,object>;
+
+[assembly:System.Reflection.AssemblyTitle("tripper plugin manager")]
+[assembly:System.Reflection.AssemblyCompany("tripper")]
+[assembly:System.Reflection.AssemblyProduct("tripper plugin manager")]
+[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.0.0")]
+
+namespace Tripper {
+    internal static class Program {
+        [STAThread]
+        private static int Main(string[] args){
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            bool test=Array.IndexOf(args,"--test")>=0;
+            using(var mutex=new Mutex(true,test?null:@"Local\TripperPluginManager.02",out bool unique)){
+                if(!unique){MessageBox.Show("이미 실행 중입니다.  ·  Already running.","tripper");return 0;}
+                try{
+                    using(var window=new Manager(test)){
+                        Application.Run(window);
+                        return window.ExitCode;
+                    }
+                }catch(Exception){if(!test)MessageBox.Show("앱 폴더를 확인해 주세요.  ·  Check the extracted app folder.","tripper");return 6;}
+            }
+        }
+    }
+    internal sealed class Settings {
+        public string prefs {get;set;}="{}";
+        public string download {get;set;}="";
+        public string[] folders {get;set;}=new string[0];
+        public int width {get;set;}=1110;
+        public int height {get;set;}=790;
+    }
+    internal sealed class Manager:Form {
+        const string Domain="tripper-manager.example";
+        const string Home="https://"+Domain+"/index.html";
+        const string RuntimeUrl="https://developer.microsoft.com/microsoft-edge/webview2/";
+        readonly WebView2 view=new WebView2();
+        readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=32};
+        readonly HttpClient client=Transfer.Client();
+        readonly HashSet<string> feeds=new HashSet<string>();
+        readonly bool testing;
+        readonly string dataDir;
+        readonly Settings config;
+        readonly CancellationTokenSource shuttingDown=new CancellationTokenSource();
+        CancellationTokenSource download;
+        Inventory inventory=new Inventory();
+        bool scanning,pending,closing,started,allowQuit;
+        internal int ExitCode=0;
+        string SettingsFile {get{return Path.Combine(dataDir,"settings.json");}}
+        [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+        static extern int SHGetKnownFolderPath(ref Guid id,uint flags,IntPtr token,out IntPtr path);
+        static string DefaultFolder(){
+            Guid id=new Guid("374DE290-123F-4565-9164-39C4925E467B");
+            string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads");
+            if(SHGetKnownFolderPath(ref id,0,IntPtr.Zero,out IntPtr ptr)==0){
+                try{dir=Marshal.PtrToStringUni(ptr)??dir;}finally{Marshal.FreeCoTaskMem(ptr);}
+            }
+            return Path.Combine(dir,"tripper");
+        }
+        readonly string defaultDownload=DefaultFolder();
+        string Destination{get{return string.IsNullOrEmpty(config.download)?defaultDownload:config.download;}}
+        string Tr(string ko,string en){return config.prefs.Contains("\"language\":\"en\"")?en:ko;}
+        internal Manager(bool test){
+            testing=test;
+            dataDir=test?Path.Combine(Path.GetTempPath(),"tripper-qa-"+Guid.NewGuid().ToString("N")):
+                Path.Combine(Inventory.User,"tripper","PluginManager");
+            Directory.CreateDirectory(dataDir);
+            config=ReadSettings();
+            Text="tripper plugin manager";
+            Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            AutoScaleMode=AutoScaleMode.Dpi;
+            AutoScaleDimensions=new SizeF(96,96);
+            BackColor=Color.FromArgb(238,245,255);
+            StartPosition=FormStartPosition.CenterScreen;
+            MinimumSize=new Size(720,500);
+            var bounds=Screen.PrimaryScreen.WorkingArea;
+            ClientSize=new Size(Math.Max(720,Math.Min(config.width,bounds.Width-30)),Math.Max(500,Math.Min(config.height,bounds.Height-55)));
+            view.Dock=DockStyle.Fill;view.DefaultBackgroundColor=BackColor;
+            Controls.Add(view);
+            Shown+=Open;
+            Activated+=(s,e)=>{if(started&&!testing)Emit("active",new{});};
+            FormClosing+=Quitting;
+            FormClosed+=(s,e)=>{shuttingDown.Cancel();client.Dispose();};
+        }
+        Settings ReadSettings(){
+            if(testing || !File.Exists(SettingsFile))return new Settings();
+            try {
+                if(new FileInfo(SettingsFile).Length>2000000)return new Settings();
+                var prefs=json.Deserialize<Settings>(File.ReadAllText(SettingsFile));
+                if(prefs==null || prefs.prefs==null || prefs.folders==null)return new Settings();
+                prefs.folders=prefs.folders.Where(ValidFolder).Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
+                if(!ValidFolder(prefs.download))prefs.download="";
+                return prefs;
+            }catch(Exception){return new Settings();}
+        }
+        void Save(){
+            if(testing)return;
+            var temp=SettingsFile+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try{
+                File.WriteAllText(temp,json.Serialize(config),new UTF8Encoding(false));
+                if(File.Exists(SettingsFile))File.Replace(temp,SettingsFile,null);
+                else File.Move(temp,SettingsFile);
+            } catch(Exception){Emit("error",new{error="prefs"});}
+            finally{if(File.Exists(temp))try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        async void Open(object sender,EventArgs eventArgs){
+            try{
+                string ui=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ui");
+                foreach(string page in new[]{"index.html","app.js","core.js","boot.js","panels.js","transfers.js","style.css","assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.svg"}){
+                    if(!File.Exists(Path.Combine(ui,page)))throw new FileNotFoundException();
+                }
+                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(dataDir,"WebView"));
+                await view.EnsureCoreWebView2Async(env);
+                var core=view.CoreWebView2;
+                core.SetVirtualHostNameToFolderMapping(Domain,ui,CoreWebView2HostResourceAccessKind.Deny);
+                core.Settings.AreDefaultContextMenusEnabled=false;
+                core.Settings.AreBrowserAcceleratorKeysEnabled=false;
+                core.Settings.AreDefaultScriptDialogsEnabled=false;
+                core.Settings.AreDevToolsEnabled=false;
+                core.Settings.IsStatusBarEnabled=false;
+                core.Settings.IsPasswordAutosaveEnabled=false;
+                core.Settings.IsGeneralAutofillEnabled=false;
+                core.Settings.AreHostObjectsAllowed=false;
+                core.Settings.IsWebMessageEnabled=true;
+                core.NavigationStarting+=(s,e)=>{
+                    if(!started && e.Uri==Home)return;
+                    e.Cancel=true;
+                    if(e.IsUserInitiated && !e.IsRedirected && core.Source==Home)External(e.Uri);
+                };
+                core.NewWindowRequested+=(s,e)=>{e.Handled=true;if(e.IsUserInitiated && core.Source==Home)External(e.Uri);};
+                core.PermissionRequested+=(s,e)=>{e.State=CoreWebView2PermissionState.Deny;};
+                core.DownloadStarting+=(s,e)=>{e.Cancel=true;};
+                core.WebMessageReceived+=Message;
+                core.ProcessFailed+=(s,e)=>{
+                    if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited){
+                        if(!testing)MessageBox.Show(Tr("화면을 불러올 수 없습니다. 앱을 다시 열어 주세요.","Display process stopped. Reopen the app."),"tripper");
+                        ExitCode=7;Close();
+                    }
+                };
+                core.Navigate(Home);
+                if(testing){
+                    ExitCode=2;
+                    for(int i=0;i<180 && !IsDisposed;i++){
+                        await Task.Delay(100);
+                        if(!started||scanning)continue;
+                        var result=await core.ExecuteScriptAsync(@"(() => {
+                            if(!installed||!env.test||env.os!=='win'||tab!=='all')return false
+                            if(!groups.all.length || !selectedFiles(groupsByID.get(TPM.ids.dexed)).length)return false
+                            if(groups.tripper.length!==1||groups.tripper[0].id!==TPM.ids.grain||(!bundled.grain&&!grainListed()&&feedIDs.includes('grain')))return false
+                            if(groups.tripper[0].installs.some(x=>TPM.identity(x)!==TPM.ids.grain))return false
+                            if(!groupsByID.get(TPM.ids.surge)?.descriptionKo)return false
+                            go('mine');settings('paths')
+                            return $('modal').open && groups.mine.reduce((s,p)=>s+p.installs.length,0)===installed.length
+                        })()");
+                        if(result=="true"){ExitCode=0;break;}
+                    }
+                    if(ExitCode==0){
+                        try{if(!Transfer.TestMarker(dataDir))ExitCode=8;}
+                        catch(Exception){ExitCode=8;}
+                    }
+                    if(!IsDisposed)Close();
+                }
+            }catch(WebView2RuntimeNotFoundException){
+                ExitCode=3;
+                if(!testing&&MessageBox.Show("Microsoft Edge WebView2 런타임이 필요합니다. Microsoft 다운로드 페이지를 여시겠어요?\nMicrosoft Edge WebView2 is required. Open Microsoft’s download page?",
+                   "tripper",MessageBoxButtons.YesNo)==DialogResult.Yes)External(RuntimeUrl);
+                Close();
+            }catch(Exception){
+                ExitCode=4;
+                if(!testing)MessageBox.Show(Tr("앱 파일과 WebView2 런타임을 확인해 주세요.","Check the app files and WebView2 Runtime."),"tripper");
+                Close();
+            }
+        }
+        void Quitting(object sender,FormClosingEventArgs args){
+            if(!allowQuit&&download!=null){
+                args.Cancel=true;
+                if(closing)return;
+                if(MessageBox.Show(Tr("진행 중인 다운로드를 취소하고 종료할까요?","Cancel downloads and quit?"),"tripper",
+                    MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.No)return;
+                closing=true;
+                if(download!=null)download.Cancel();else{allowQuit=true;BeginInvoke(new Action(Close));}
+                return;
+            }
+            closing=true;
+            if(WindowState==FormWindowState.Normal){
+                config.width=ClientSize.Width;config.height=ClientSize.Height;
+            }
+            Save();
+        }
+        void External(string raw){
+            if(testing || raw==null || raw.Length>1600 || raw.Contains("\\") || !Uri.TryCreate(raw,UriKind.Absolute,out Uri u)||!Sources.Https(u))return;
+            try{Process.Start(new ProcessStartInfo(u.AbsoluteUri){UseShellExecute=true});}
+            catch(Exception){Emit("error",new{error="gone"});}
+        }
+        void Reveal(string file,bool folder=false){
+            if(testing)return;
+            if(string.IsNullOrWhiteSpace(file) || file.Contains("\"") || (!File.Exists(file)&&!Directory.Exists(file))){
+                Emit("error",new {error="gone"});return;
+            }
+            // Explorer receives only paths from the current scan or the selected downloads folder.
+            string explorer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe");
+            Process.Start(new ProcessStartInfo(explorer,(folder?"":"/select,")+"\""+file+"\""){UseShellExecute=false});
+        }
+        void Emit(string type,object data){
+            if(closing || IsDisposed || view.CoreWebView2==null || view.CoreWebView2.Source!=Home)return;
+            view.CoreWebView2.PostWebMessageAsJson(json.Serialize(new{type,data}));
+        }
+        static bool ValidFolder(string folder){
+            if(string.IsNullOrWhiteSpace(folder) || folder.Length<=3 || folder.IndexOfAny(Path.GetInvalidPathChars())>=0 ||
+               !char.IsLetter(folder[0]) || folder[1]!=':' || folder[2]!='\\' || folder.Substring(2).Contains(":"))return false;
+            try {
+                var absolute=Path.GetFullPath(folder).TrimEnd('\\');
+                return absolute.Length>3 && absolute.Equals(folder.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase);
+            } catch(Exception e) when(e is IOException || e is ArgumentException || e is NotSupportedException) {return false;}
+        }
+        Map Paths(){
+            return new Map{{"standard",Inventory.Standard},{"download",Destination},{"changed",!string.IsNullOrEmpty(config.download)},{"folders",config.folders}};
+        }
+        void EmitPaths(){
+            Save();Emit("paths",Paths());
+        }
+        void Choose(string kind){
+            if(testing || (kind=="download"&&download!=null))return;
+            bool receiving=kind=="download";
+            using(var dialog=new FolderBrowserDialog()){
+                dialog.ShowNewFolderButton=receiving;
+                dialog.Description=receiving?Tr("다운로드 위치","Download folder"):Tr("추가 플러그인 폴더","Additional plugin folder");
+                if(receiving && Directory.Exists(Destination))dialog.SelectedPath=Destination;
+                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                var selected=dialog.SelectedPath;
+                if(!ValidFolder(selected) || (File.GetAttributes(selected)&FileAttributes.ReparsePoint)!=0 ||
+                    (!receiving && (config.folders.Length>=12 ||
+                     config.folders.Concat(Inventory.Standard).Contains(selected,StringComparer.OrdinalIgnoreCase) ||
+                     new[]{Inventory.User,Inventory.Programs,Inventory.Common,Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                      Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)}.Contains(selected,StringComparer.OrdinalIgnoreCase)))){
+                    Emit("error",new{error="folder"});return;
+                }
+                if(receiving)config.download=selected;else config.folders=config.folders.Concat(new[]{selected}).ToArray();
+                EmitPaths();
+            }
+        }
+        async Task Scan(){
+            if(scanning){pending=true;return;}
+            do{
+                pending=false;scanning=true;
+                Emit("scanning",new{});
+                var custom=config.folders;
+                var next=new Inventory();
+                try{await Task.Run(()=>next.Scan(Inventory.Standard.Concat(custom),custom));}
+                finally{scanning=false;}
+                inventory=next;
+                Emit("inventory",new{items=next.Items,warnings=next.Warnings});
+            }while(pending&&!closing);
+        }
+        static string Value(Map msg,string key){
+            return msg.TryGetValue(key,out object o)?o as string??"":"";
+        }
+        async Task StartDownload(Map msg,string id){
+            if(testing || download!=null || !Uri.TryCreate(Value(msg,"url"),UriKind.Absolute,out Uri url) ||
+                !msg.TryGetValue("size",out object size) || !long.TryParse(size.ToString(),out long limit)){
+                Emit("download",new{id,error="invalid"});return;
+            }
+            download=new CancellationTokenSource();
+            try{
+                var progress=new Progress<long>(bytes=>Emit("progress",new{id,bytes}));
+                string dest=Destination;
+                string hash=Value(msg,"hash");
+                var token=download.Token;
+                var result=await Task.Run(()=>new Transfer(client).Fetch(url,limit,hash,dest,bytes=>((IProgress<long>)progress).Report(bytes),token));
+                Emit("download",new{id,result.name,result.error,result.hash,result.bytes});
+            } finally{
+                download.Dispose();download=null;
+                if(closing){allowQuit=true;BeginInvoke(new Action(Close));}
+            }
+        }
+        async Task Feed(string id){
+            if(testing || !Sources.Feeds.TryGetValue(id,out string source)||!feeds.Add(id))return;
+            try{
+                var result=await new Transfer(client).Fetch(new Uri(source),id=="oas"?12582912:1048576,null,null,null,shuttingDown.Token);
+                Emit("feed",new{id,result.error,result.text});
+            }finally{feeds.Remove(id);}
+        }
+        async Task Notice(string id,string version){
+            var url=Sources.Notice(version);
+            if(testing||url==null||id!="grain"||!feeds.Add(id)){Emit("notice",new{id,error="invalid"});return;}
+            try{
+                var result=await new Transfer(client).Fetch(url,16384,null,null,null,shuttingDown.Token);
+                Emit("notice",new{id,result.error,result.text,result.bytes,result.hash});
+            }finally{feeds.Remove(id);}
+        }
+        void Export(string text){
+            if(testing || text.Length>10000000)return;
+            using(var dialog=new SaveFileDialog()){
+                dialog.DefaultExt="csv";dialog.Filter="CSV (*.csv)|*.csv";dialog.FileName="tripper-inventory.csv";
+                if(dialog.ShowDialog(this)==DialogResult.OK && string.Equals(Path.GetExtension(dialog.FileName),".csv",StringComparison.OrdinalIgnoreCase)){
+                    File.WriteAllText(dialog.FileName,text,new UTF8Encoding(false));Emit("exported",new{});
+                }
+            }
+        }
+        async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
+            if(closing || e.Source!=Home || view.CoreWebView2.Source!=Home)return;
+            string cmd="",id="";
+            try {
+                string raw=e.WebMessageAsJson;
+                if(raw.Length>12000000)return;
+                var msg=json.Deserialize<Map>(raw);
+                if(msg==null)return;
+                cmd=Value(msg,"cmd");id=Value(msg,"id");
+                switch(cmd){
+                    case "init":
+                        if(started)return;
+                        started=true;
+                        var ready=Paths();
+                        ready["os"]="win";ready["arch"]="x64";ready["system"]=Environment.OSVersion.Version.ToString();
+                        ready["prefs"]=config.prefs;ready["test"]=testing;
+                        Emit("ready",ready);
+                        await Scan();break;
+                    case "save":
+                        string p=Value(msg,"prefs");
+                        if(Encoding.UTF8.GetByteCount(p)<=524288 && p.StartsWith("{")){
+                            config.prefs=p;Save();
+                        }break;
+                    case "scan":await Scan();break;
+                    case "feed":await Feed(id);break;
+                    case "notice":await Notice(id,Value(msg,"version"));break;
+                    case "download":await StartDownload(msg,id);break;
+                    case "cancel":download?.Cancel();break;
+                    case "reveal":
+                        if(inventory.Locations.TryGetValue(id,out string file))Reveal(file);
+                        else Emit("error",new{error="gone"});break;
+                    case "choose":
+                        int previous=config.folders.Length;
+                        if(id=="scan" || id=="download")Choose(id);
+                        if(previous!=config.folders.Length)await Scan();break;
+                    case "removeRoot":
+                        if(int.TryParse(id,out int index) && index>=0 && index<config.folders.Length){
+                            config.folders=config.folders.Where((root,n)=>n!=index).ToArray();EmitPaths();await Scan();
+                        }break;
+                    case "defaultDownload":
+                        if(download==null){config.download="";EmitPaths();}break;
+                    case "showDownload":
+                        if(testing)return;
+                        if(id.Length==0){Directory.CreateDirectory(Destination);Reveal(Destination,true);}
+                        else if(Sources.SafeName(id))Reveal(Path.Combine(Destination,id));
+                        else Emit("error",new{error="gone"});
+                        break;
+                    case "export":Export(Value(msg,"text"));break;
+                }
+            }catch(Exception){
+                if(closing)return;
+                if(cmd=="download"||cmd=="feed"||cmd=="notice")Emit(cmd,new{id,error="offline"});
+                else Emit("error",new{error=cmd=="export"?"write":"folder"});
+            }
+        }
+    }
+}

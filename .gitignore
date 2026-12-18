@@ -1,0 +1,8 @@
+build/
+release/
+*.app/
+*.log
+.DS_Store
+previews/
+**/obj/
+**/bin/

@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>Testing</title>
+<style>*{margin:0;border:0}iframe{display:block}</style>
+<iframe title="UI" id="viewport"></iframe>
+<script>
+const [view,width,height]=location.search.slice(1).split(',')
+const frame=document.getElementById('viewport')
+frame.width=Number(width);frame.height=Number(height)
+addEventListener('message',e=>{if(e.source===frame.contentWindow)document.title=e.data})
+frame.src='../test.html?'+encodeURIComponent(view)
+</script></html>

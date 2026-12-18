@@ -1,0 +1,89 @@
+import Foundation
+import CryptoKit
+
+@main struct MacTests {
+    static func main() throws{
+        let fm=FileManager.default
+        let root=fm.temporaryDirectory.appendingPathComponent("tripper-qa-"+UUID().uuidString)
+        try fm.createDirectory(at:root,withIntermediateDirectories:true)
+        defer{try? fm.removeItem(at:root)}
+        var tests=0
+        func expect(_ ok:Bool,_ description:String){
+            guard ok else{print("FAIL: "+description);exit(1)}
+            tests+=1
+        }
+        let library=root.appendingPathComponent("Library")
+        let sub=library.appendingPathComponent("Vendor")
+        let bundle=sub.appendingPathComponent("Dexed.vst3")
+        let contents=bundle.appendingPathComponent("Contents")
+        try fm.createDirectory(at:contents,withIntermediateDirectories:true)
+        let meta:Payload=["CFBundleIdentifier":"com.digitalsuburban.Dexed","CFBundleShortVersionString":"1.0.1",
+                          "AudioComponents":[["name":"Digital Suburban: Dexed"]]]
+        try PropertyListSerialization.data(fromPropertyList:meta,format:.binary,options:0).write(to:contents.appendingPathComponent("Info.plist"))
+        try fm.createDirectory(at:sub.appendingPathComponent("플리퍼.component/Contents"),withIntermediateDirectories:true)
+        try fm.createSymbolicLink(at:library.appendingPathComponent("Link.vst3"),withDestinationURL:bundle)
+        try fm.createSymbolicLink(at:sub.appendingPathComponent("Circular"),withDestinationURL:library)
+        let missing=library.appendingPathComponent("Missing")
+        var inv=Inventory()
+        inv.scan([library,missing],required:Set([missing.path]))
+        expect(inv.items.count==2,"nested, duplicate and symlink \(inv.items) \(inv.warnings) visited \(inv.visited)")
+        inv.scan([sub])
+        expect(inv.items.count==2,"overlapping roots")
+        expect(inv.warnings==["Missing"],"required folder")
+        expect(inv.locations.count==2,"scoped tokens")
+        let dexed=inv.items.first{$0["name"] as? String=="Dexed"}
+        expect(dexed?["version"] as? String=="1.0.1","plist")
+        expect(dexed?["author"] as? String=="Digital Suburban","publisher")
+        let origin="https://github.com/example/fixture/releases/download/1.0.0/"
+        for tail in ["../escape.zip",".hidden.dmg","payload.app","bad%2Fname.dmg","evil.dmg?name=x","x.dmg#x","file.exe","a.dmg%00"]{
+            expect(Sources.file(origin+tail)==nil,"bad name: "+tail)
+        }
+        for bad in ["http://github.com", "https://github.com.evil.example", "https://example@github.com","https://github.com:444"]{
+            expect(Sources.file(origin.replacingOccurrences(of:"https://github.com",with:bad)+"file.zip")==nil,"origin")
+        }
+        for bad in ["0.8.1-rc1","v1.2.3","../dev","01.2.3","1234567.2.3","1.1.1\n"]{
+            expect(Sources.notice(bad)==nil,"grain version")
+        }
+        let notice=Sources.notice("0.8.2")!
+        expect(notice.absoluteString=="https://github.com/arcadiatripper/flipper-sampler/releases/download/v0.8.2/flipper-update.json","notice endpoint")
+        let source=Sources.file(origin+"Example-1.0.dmg")!
+        let bytes=Data("not an installer, only fixture data".utf8)
+        let expected=SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
+        let session=URLSession(configuration:.ephemeral)
+        let task=session.dataTask(with:source)
+        func mock(request:URL=source,limit:Int64=Int64(bytes.count),hash:String?=expected,code:Int=200,stop:Bool=false)->Payload{
+            var result=Payload()
+            let job=Transfer(source:request,limit:limit,expected:hash,directory:hash==nil ? nil:root){result=$0}
+            let response=HTTPURLResponse(url:source,statusCode:code,httpVersion:"HTTP/1.1",headerFields:nil)!
+            var allowed=false
+            job.urlSession(session,dataTask:task,didReceive:response){allowed=$0 == .allow}
+            if allowed{
+                job.urlSession(session,dataTask:task,didReceive:bytes.prefix(5))
+                if !stop{job.urlSession(session,dataTask:task,didReceive:bytes.suffix(bytes.count-5))}
+            }
+            job.urlSession(session,task:task,didCompleteWithError:stop ? URLError(.cancelled):nil)
+            return result
+        }
+        expect(mock(hash:String(repeating:"0",count:64))["error"] as? String=="hash","checksum mismatch")
+        expect(mock(limit:1)["error"] as? String=="size","size overflow")
+        expect(mock(limit:100)["error"] as? String=="size","truncation")
+        expect(mock(code:429)["error"] as? String=="rate","rate limit")
+        expect(mock(stop:true)["error"] as? String=="cancelled","cancel")
+        expect(mock(hash:nil)["text"] as? String==String(decoding:bytes,as:UTF8.self),"feed bytes")
+        let note=mock(request:notice,limit:16384,hash:nil)
+        expect(note["bytes"] as? Int==bytes.count && note["hash"] as? String==expected,"notice hashes exact bytes")
+        expect(note["text"] as? String==String(decoding:bytes,as:UTF8.self),"notice text")
+        let done=mock()
+        expect(done["hash"] as? String==expected,"SHA verification and quarantine \(done)")
+        let file=root.appendingPathComponent(source.lastPathComponent)
+        let data=try Data(contentsOf:file)
+        expect(data==bytes,"saved byte content")
+        let attrs=try file.resourceValues(forKeys:[.quarantinePropertiesKey])
+        expect(attrs.quarantineProperties != nil,"quarantined")
+        expect(mock()["name"] as? String=="Example-1.0 (1).dmg","no overwrite")
+        let remainder=try fm.contentsOfDirectory(atPath:root.path).filter{$0.hasSuffix(".part")}
+        expect(remainder.isEmpty,"partial cleanup")
+        session.invalidateAndCancel()
+        print("PASS \(tests) macOS inventory and download checks")
+    }
+}

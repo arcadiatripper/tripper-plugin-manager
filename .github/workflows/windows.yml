@@ -1,0 +1,62 @@
+name: Windows manager
+on:
+  workflow_dispatch:
+    inputs:
+      package_sha256:
+        type: string
+        description: Optional SHA-256 of the public manager ZIP for an additional desktop test
+        default: ''
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.event.repository.private == false
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Check catalog and beta packages
+        shell: pwsh
+        run: |
+          node tests/core.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Catalog tests failed' }
+          node tests/beta-files.cjs
+      - name: Compile the desktop application
+        shell: pwsh
+        run: ./tools/build-windows.ps1
+      - name: Test inventory and download the published flipper VST3 into temporary storage
+        shell: pwsh
+        run: dotnet run --project tests/TransferChecks.csproj -c Release -- --live
+      - name: Open the bundled interface and scan in test mode
+        shell: pwsh
+        run: |
+          $Run = Start-Process -FilePath "$PWD/build/windows/Tripper.exe" -ArgumentList '--test' -PassThru
+          if (!$Run.WaitForExit(60000)) { throw 'WebView2 smoke test timed out.' }
+          $Run.Refresh()
+          if ($Run.ExitCode -ne 0) { throw "WebView2 check failed with exit code $($Run.ExitCode)." }
+          Write-Host 'PASS Windows x64 desktop test'
+      - name: Verify and open the published manager ZIP in test mode
+        if: inputs.package_sha256 != ''
+        env:
+          EXPECTED: ${{ inputs.package_sha256 }}
+        shell: pwsh
+        run: |
+          $source = 'https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.0/'
+          $release = New-Item -Type Directory -Path "$PWD/build/acceptance"
+          foreach ($name in @('tripper-plugin-manager-0.2.0-Windows-x64.zip', 'SHA256SUMS.txt')) {
+            Invoke-WebRequest -Uri ($source + $name) -OutFile (Join-Path $release.FullName $name)
+          }
+          $zip = Join-Path $release.FullName 'tripper-plugin-manager-0.2.0-Windows-x64.zip'
+          if ($env:EXPECTED -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $env:EXPECTED) {
+            throw 'The published package does not match the requested checksum.'
+          }
+          ./tests/on-windows.ps1 -Release $release.FullName

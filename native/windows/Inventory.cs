@@ -1,0 +1,118 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+namespace Tripper {
+    // Read VERSIONINFO resources without loading a plugin in the host process.
+    internal sealed class Inventory {
+        internal readonly List<object> Items = new List<object>();
+        internal readonly Dictionary<string, string> Locations = new Dictionary<string, string>();
+        internal readonly List<string> Warnings = new List<string>();
+        private readonly HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private int visited;
+        private bool limited;
+        internal static readonly string User = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        internal static readonly string Programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        internal static readonly string Common = Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
+        internal static readonly string[] Standard = new [] {
+            Path.Combine(Common,"VST3"), Path.Combine(User,"Programs","Common","VST3"),
+            Path.Combine(Common,"CLAP"), Path.Combine(User,"Programs","Common","CLAP"),
+            Path.Combine(Programs,"VstPlugins"), Path.Combine(Programs,"Steinberg","VstPlugins"),
+            Path.Combine(Common,"VST2")
+        };
+        internal void Scan(IEnumerable<string> roots, IEnumerable<string> custom) {
+            var required = new HashSet<string>(custom, StringComparer.OrdinalIgnoreCase);
+            foreach(string root in roots) {
+                if(limited) break;
+                if(!Directory.Exists(root)) {
+                    if(required.Contains(root)) Warn(root);
+                    continue;
+                }
+                string location = required.Contains(root) ? "Custom" :
+                    root.StartsWith(User+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) ? "User" : "System";
+                Walk(root, location, 0);
+            }
+        }
+        private void Warn(string path) {
+            string part=Path.GetFileName(path);
+            if(Warnings.Count<50 && !Warnings.Contains(part)) Warnings.Add(part);
+        }
+        private static bool Skip(string path) {
+            var attrs=File.GetAttributes(path);
+            return (attrs & (FileAttributes.ReparsePoint|FileAttributes.Hidden|FileAttributes.System))!=0;
+        }
+        private void Walk(string path, string location, int depth) {
+            try {
+                if(Skip(path)) {if(depth==0)Warn(path);return;}
+                foreach(string entry in Directory.EnumerateFileSystemEntries(path)) {
+                    if(limited)return;
+                    if(++visited>50000 || Items.Count>=5000) {Warnings.Add("limit");limited=true;return;}
+                    try {
+                        if(Skip(entry))continue;
+                        bool dir=Directory.Exists(entry);
+                        string ext=Path.GetExtension(entry).ToLowerInvariant();
+                        if(ext==".vst3" || ext==".clap" || (!dir && ext==".dll")) {
+                            if(!seen.Add(Path.GetFullPath(entry)))continue;
+                            string binary=entry;
+                            if(dir) {
+                                string contents=Path.Combine(entry,"Contents");
+                                string architecture=Path.Combine(contents,"x86_64-win");
+                                if(!Directory.Exists(architecture) || Skip(contents) || Skip(architecture))continue;
+                                binary=Path.Combine(architecture,Path.GetFileName(entry));
+                                if(!File.Exists(binary) || Skip(binary))continue;
+                            }
+                            Add(entry,binary,ext,location);
+                        } else if(dir && depth<7) Walk(entry,location,depth+1);
+                    } catch(Exception e) when (IsReadError(e)) {Warn(path);}
+                }
+            } catch(Exception e) when (IsReadError(e)) {Warn(path);}
+        }
+        private static bool IsReadError(Exception e) {
+            return e is IOException || e is UnauthorizedAccessException || e is ArgumentException ||
+                e is NotSupportedException || e is System.Security.SecurityException || e is System.ComponentModel.Win32Exception;
+        }
+        internal static string VersionText(string value) {
+            if(string.IsNullOrWhiteSpace(value))return "";
+            var cleaned=value.Trim().Replace(", ", ".").Replace(",",".");
+            return cleaned.Length>50?cleaned.Substring(0,50):cleaned;
+        }
+        private static bool LooksLikeVst2(string file) {
+            // Legacy .dll folders often contain non-audio support files.
+            // Treat a VST2 entry marker as a candidate, never call it.
+            using(var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)) {
+                if(f.Length<128 || f.ReadByte()!=77 || f.ReadByte()!=90)return false;
+                byte[] needle=System.Text.Encoding.ASCII.GetBytes("VSTPluginMain\0");
+                int matched=0;
+                var buffer=new byte[32768];
+                int read;
+                while(f.Position<32*1024*1024 && (read=f.Read(buffer,0,buffer.Length))>0){
+                    for(int i=0;i<read;i++){
+                        if(buffer[i]==needle[matched]){
+                            if(++matched==needle.Length)return true;
+                        }else matched=buffer[i]==needle[0]?1:0;
+                    }
+                }
+            }
+            return false;
+        }
+        private void Add(string entry,string file,string ext,string location) {
+            string name=Path.GetFileNameWithoutExtension(entry);
+            if(string.IsNullOrWhiteSpace(name))return;
+            if(ext==".dll" && !LooksLikeVst2(file))return;
+            string version="",company="";
+            try {
+                var info=FileVersionInfo.GetVersionInfo(file);
+                version=VersionText(string.IsNullOrWhiteSpace(info.ProductVersion)?info.FileVersion:info.ProductVersion);
+                company=(info.CompanyName??"").Trim();
+                if(company.Length>140)company=company.Substring(0,140);
+            } catch(Exception e) when(IsReadError(e)) {Warn(Path.GetDirectoryName(entry));}
+            string token=Guid.NewGuid().ToString("N");
+            Locations[token]=entry;
+            Items.Add(new {name,format=ext==".vst3"?"VST3":ext==".clap"?"CLAP":"VST",version,
+                author=company,bundle="",token,location,path=entry});
+        }
+    }
+}
