@@ -148,6 +148,8 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
           if(groups.updates.some(p=>!p.installs.length))throw Error('update')
           go('sampler')
           if(!groups.sampler.length)throw Error('categories')
+          settings('updates')
+          if(!$('managerSection')||!$('managerAction')||env.managerVersion!==TPM.version)throw Error('manager update controls')
           settings('paths')
           if(!$('modal').open||env.standard.length!==8)throw Error('paths')
           closePanel();go('all')

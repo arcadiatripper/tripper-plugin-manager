@@ -60,9 +60,55 @@ function readCache(){
   }
   syncGrainSource()
 }
+// No file URLs or verification material are accepted from the UI. Authorization lives in the native host.
+const managerTime=()=>cacheKey('manager-'+(env.managerVersion||TPM.version))
+function refreshManager(){
+  managerNotice()
+  sidebar()
+  if(activePanel==='settings'&&panelPage==='updates'&&$('managerSection')){
+    const focus=document.activeElement.id
+    managerControls($('managerSection'))
+    if(focus&&focus.startsWith('manager'))$(focus)?.focus({preventScroll:true})
+  }
+}
+function checkManager(){
+  if(!host||manager.busy||manager.applying)return
+  manager={busy:true,available:false,applying:false}
+  refreshManager()
+  send('checkManager')
+}
+function onManager(data){
+  if(!manager.busy)return
+  const valid=typeof data.available==='boolean'&&typeof data.version==='string'&&/^\d+\.\d+\.\d+$/.test(data.version)&&Number.isSafeInteger(data.size)&&data.size>0
+  const checkError=data.error||(!valid?'signature':'')
+  manager={busy:false,applying:false,checkError,available:!checkError&&data.available,version:data.version,size:data.size}
+  if(!env.test)store(managerTime(),String(checkError||manager.available?0:Date.now()))
+  refreshManager()
+}
+function applyManager(){
+  if(!host||manager.busy||manager.applying||!manager.available||hasPending())return
+  Object.assign(manager,{applying:true,bytes:0,error:'',installing:false,cancelling:false})
+  refreshManager()
+  send('applyManager')
+}
+function onManagerProgress({installing,bytes}){
+  if(!manager.applying||manager.installing)return
+  if(installing){manager.installing=true;refreshManager();return}
+  if(!Number.isSafeInteger(bytes)||bytes<manager.bytes||bytes>manager.size)return
+  manager.bytes=bytes
+  const bar=$('managerProgress')
+  if(bar){bar.value=bytes;$('managerBytes').textContent=byteText(bytes)+' / '+byteText(manager.size)}
+}
+function onManagerDone({error}){
+  if(!manager.applying)return
+  Object.assign(manager,{applying:false,installing:false,cancelling:false,error:error==='cancelled'?'':error})
+  refreshManager()
+  if(manager.error&&!(activePanel==='settings'&&panelPage==='updates'))notify(errorMessage(error))
+}
 function checkNow(rescan=true,target=''){
   if(!host||checking||target&&!feedIDs.includes(target))return
   const requests=target?[target]:[...feedIDs]
+  if(!target)checkManager()
   if(rescan&&!scanning)send('scan')
   checking=true
   for(const id of requests)checks[id]={at:checks[id]?.at||0,busy:true}
@@ -147,7 +193,12 @@ function initialize(data){
   if(!env.test)readCache()
   else syncGrainSource()
   rebuild();render()
-  if(!env.test&&(prefs.frequency==='startup'||prefs.frequency==='daily'&&Date.now()-lastCheck>=86400000))checkNow(false)
+  if(!env.test){
+    const daily=prefs.frequency==='daily'
+    const previous=Number(stored(managerTime()))
+    if(prefs.frequency==='startup'||daily&&Date.now()-lastCheck>=86400000)checkNow(false)
+    else if(daily&&(!previous||previous>Date.now()||Date.now()-previous>=86400000))checkManager()
+  }
 }
 function receive(type,data){
   switch(type){
@@ -163,6 +214,9 @@ function receive(type,data){
       if(warnings.length&&!activePanel)notify(t('일부 폴더를 확인하지 못했습니다. 설정에서 확인해 주세요.','Some folders could not be scanned. See Settings.'))
       break
     case 'feed':onFeed(data);break
+    case 'manager':onManager(data);break
+    case 'managerProgress':onManagerProgress(data);break
+    case 'managerDone':onManagerDone(data);break
     case 'notice':onNotice(data);break
     case 'progress':onProgress(data);break
     case 'download':onDownload(data);break

@@ -28,6 +28,7 @@ let prefs=readPrefs(stored('tpm.v2')),tab='all',page=0,platform=prefs.platform,f
 let env={os:'',arch:'',system:'',folders:[],standard:[],download:'',changed:false,test:false}
 let installed=null,warnings=[],scanning=false,scanned=0,products=[],groups={},groupsByID=new Map(),currentResults=[]
 let feeds={...bundled},checks={},checking=false,lastCheck=0
+let manager={busy:false,available:false,applying:false}
 let activePanel='',backTo=null,focusAfter=null,scope='all'
 const pageSize=15
 const t=(ko,en)=>prefs.language==='en'?en:ko
@@ -210,9 +211,9 @@ function sidebar(){
   const tree=el('div','branches');tree.id='categories';tree.hidden=!prefs.expanded
   for(const id of categories)nav(id,tree)
   $('sources').append(tree);side.scrollTop=y
-  const failures=Object.values(checks).some(c=>c.error)
+  const failures=manager.checkError||Object.values(checks).some(c=>c.error)
   const status=button('',()=>settings('updates'),'status-link')
-  const summary=checking?t('확인 중…','Checking…'):failures?t('일부 확인 실패','Check incomplete'):lastCheck?t('마지막 확인','Last check'):t('저장된 목록','Saved catalog')
+  const summary=checking||manager.busy?t('확인 중…','Checking…'):failures?t('일부 확인 실패','Check incomplete'):lastCheck?t('마지막 확인','Last check'):t('저장된 목록','Saved catalog')
   status.append(el('span','dot'+(failures?' warning':'')),el('span','',host?summary:t('브라우저 미리보기','Browser preview')),el('span','when',dateText(lastCheck)))
   const check=iconButton('updates',t('업데이트 확인','Check for updates'),()=>checkNow())
   check.id='refresh';check.disabled=checking;check.hidden=!host
@@ -364,7 +365,7 @@ function render(){
   label($('sort'),t('필터와 정렬 · ','Filter and sort · ')+t(...sorts[prefs.sort]))
   $('sort').classList.toggle('filtered',scope!=='all'||prefs.sort!=='featured')
   $('credit').textContent='Open Audio Stack  ·  '+dateText(checks.oas?.at,false)
-  renderRows();activityBadge()
+  renderRows();activityBadge();managerNotice()
 }
 function formatOptions(){
   const options={all:t('모든 형식','All formats')}

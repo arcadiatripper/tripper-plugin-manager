@@ -365,3 +365,12 @@ dialog[data-panel=review] #content{padding-bottom:0;scroll-padding-bottom:85px}
 .setting .flex{justify-content:flex-end;max-width:53%}
 .setting .flex .value{text-align:right}
 @media(max-width:430px){.setting .flex{gap:4px}.setting .flex .value{max-width:100%}}
+
+.manager-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 15px;width:100%;padding:12px 15px;margin:0 0 15px;border-radius:12px;background:var(--chip);color:var(--blue);font-size:13px;text-align:left}
+.manager-notice:is(:hover,:focus-visible) span{text-decoration:underline;text-underline-offset:3px}
+#managerSection .setting-text strong{font-weight:700;font-size:14px}
+#managerSection .setting{flex-wrap:wrap}
+#managerSection .setting-text{flex-basis:205px}
+#managerProgress{height:8px;accent-color:var(--nav);flex:1;min-width:110px}
+#managerBytes{font-variant-numeric:tabular-nums}
+#managerSection .warning-text{line-height:1.55}

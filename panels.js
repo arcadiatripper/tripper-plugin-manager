@@ -143,12 +143,73 @@ function firstReleaseControl(parent){
   label(input,title)
   parent.append(line(title,input,t('켜면 지금 GitHub에서 공개 여부를 확인합니다. 이후에는 설정한 확인 주기를 따릅니다.','Check the public GitHub release now, then follow your update schedule.')))
 }
+function managerNotice(){
+  let notice=$('managerNotice')
+  if(!host||!manager.available){notice?.remove();return}
+  if(!notice){
+    notice=button('',()=>settings('updates'),'manager-notice')
+    notice.id='managerNotice'
+    notice.setAttribute('aria-live','polite')
+    $('rows').before(notice)
+  }
+  const title=manager.applying?t('매니저 업데이트 중…','Updating manager…'):t('매니저 업데이트가 있습니다','Manager update available')
+  notice.replaceChildren(el('strong','',title),el('span','',t('자세히 보기','View details')+'  →'))
+}
+function managerControls(section){
+  section.replaceChildren(el('h3','',t('매니저 업데이트','Manager update')))
+  const current=env.managerVersion||TPM.version
+  const next=manager.available&&manager.version!==current?' → '+manager.version:''
+  const title='tripper plugin manager  '+current+next
+  const pending=hasPending()
+  const status=manager.busy?t('새 버전을 확인하고 있습니다.','Checking for updates…'):
+    manager.installing?t('파일을 확인한 뒤 매니저를 다시 엽니다.','Verifying files before reopening the manager…'):
+    manager.applying?manager.cancelling?t('취소 중…','Cancelling…'):t('업데이트를 받는 중입니다.','Downloading the update…'):
+    manager.available?pending?t('플러그인 다운로드가 끝나면 업데이트할 수 있습니다.','Wait for your plug-in downloads to finish.'):
+    byteText(manager.size)+t(' · 확인 후 매니저만 다시 엽니다.',' · Only the manager restarts after confirmation.'):
+    manager.version&&!manager.checkError?t('최신 버전입니다.','Up to date.'):t('이 앱의 새 버전을 확인합니다.','Check for a new version of this app.')
+  let action
+  if(manager.applying){
+    action=button(t('취소','Cancel'),()=>{
+      if(manager.installing||manager.cancelling)return
+      manager.cancelling=true;send('cancelManager');managerControls(section)
+    })
+    action.disabled=!!manager.cancelling
+    action.hidden=!!manager.installing
+  }else if(manager.available){
+    action=button(t('업데이트','Update'),applyManager,'action primary')
+    action.disabled=pending
+  }else{
+    action=button(manager.busy?t('확인 중…','Checking…'):t('업데이트 확인','Check for updates'),checkManager)
+    action.disabled=!!manager.busy
+  }
+  action.id='managerAction'
+  section.append(line(title,action,status))
+  if(manager.applying&&!manager.installing){
+    const bar=el('progress'),count=el('span','value',byteText(manager.bytes)+' / '+byteText(manager.size))
+    bar.id='managerProgress';count.id='managerBytes'
+    bar.max=manager.size;bar.value=manager.bytes
+    label(bar,t('매니저 다운로드','Manager download'))
+    section.append(flex(bar,count))
+  }
+  if(manager.error||manager.checkError){
+    const error=el('p','warning-text',errorMessage(manager.error||manager.checkError))
+    error.setAttribute('role','alert')
+    section.append(error,flex(manager.available&&button(t('다시 확인','Check again'),checkManager,'link'),
+      external(t('홈페이지에서 받기','Download from website'),'https://arcadiatripper.com/'+t('ko','en')+'/updater/')))
+  }
+}
 function releaseSettings(body){
+  if(host){
+    const managerBox=el('section','section')
+    managerBox.id='managerSection'
+    managerControls(managerBox)
+    body.append(managerBox)
+  }
   const source=box(t('배포 정보','Releases'),body)
   if(!host)nativeHint(source)
   source.append(line(t('자동 확인','Check automatically'),prefSelect('frequency',t('자동 확인','Check automatically'),{
     daily:t('하루 한 번','Once a day'),startup:t('앱을 열 때마다','At startup'),manual:t('수동','Manually')},!host)))
-  source.append(hint(t('하루 한 번은 마지막 확인 후 24시간이 지나 앱을 열 때 작동합니다. 목록과 정식 버전만 조회합니다.','Daily checks run at launch after 24 hours. Only catalog and version information is requested.')))
+  source.append(hint(t('‘하루 한 번’은 마지막 확인 후 24시간이 지나 앱을 열 때 매니저와 플러그인의 새 버전을 확인합니다.','“Once a day” checks the manager and plug-ins when you open the app at least 24 hours after the last check.')))
   for(const [id,name] of Object.entries(feedNames)){
     const c=checks[id]||{}
     const text=c.at?dateText(c.at):t('기본 목록 · ','Bundled · ')+dateText()
@@ -176,6 +237,7 @@ function releaseSettings(body){
 function about(body){
   const about=box('tripper plugin manager',body)
   about.append(el('p','value','v'+TPM.version+'  ·  '+(host?[systems[env.os],env.system,env.arch].join(' '):t('브라우저 미리보기','Browser preview'))))
+  if(host)about.append(button(t('매니저 업데이트','Manager update'),()=>settings('updates'),'link'))
   about.append(hint(t('오픈소스 악기와 이펙트를 찾고 설치한 버전을 관리합니다. 파일을 받더라도 자동으로 실행하거나 교체하지 않습니다.','Discover open-source instruments and effects, and track installed versions. Downloads are never run or installed automatically.')))
   const privacy=box(t('개인정보와 네트워크','Privacy and network'),body)
   privacy.append(hint(t('폴더 경로, 설치 정보, 즐겨찾기와 기록은 기기에서만 처리합니다. 업데이트를 확인할 때는 Open Audio Stack과 GitHub에 공개 자료만 요청합니다. 별도의 계정이나 이용 추적이 없습니다.','Paths, inventory, favorites and history stay on this device. Checks request only public data from Open Audio Stack and GitHub. No account or analytics.')))

@@ -176,6 +176,8 @@ namespace Tripper {
                             if(groups.tripper.length!==1||groups.tripper[0].id!==TPM.ids.grain||(!bundled.grain&&!grainListed()&&feedIDs.includes('grain')))return false
                             if(groups.tripper[0].installs.some(x=>TPM.identity(x)!==TPM.ids.grain))return false
                             if(!groupsByID.get(TPM.ids.surge)?.descriptionKo)return false
+                            settings('updates')
+                            if(!$('managerSection') || !$('managerAction') || env.managerVersion!==TPM.version)return false
                             go('mine');settings('paths')
                             return $('modal').open && groups.mine.reduce((s,p)=>s+p.installs.length,0)===installed.length
                         })()");

@@ -36,6 +36,10 @@ function errorMessage(code){
     schema:['배포 정보를 검증할 수 없습니다.','Could not validate release information.'],
     prefs:['설정을 저장하지 못했습니다.','Could not save preferences.'],
     changed:['배포 정보가 바뀌었습니다. 제품 상세에서 다시 확인해 주세요.','Release data changed. Review the plugin again.'],
+    signature:['매니저 업데이트 정보의 서명이나 버전을 확인할 수 없습니다.','Could not verify the manager release signature or version.'],
+    location:['이 위치에서는 앱을 교체할 수 없습니다. 쓰기 가능한 폴더로 옮겨 다시 열어 주세요.','Move the manager to a writable folder and reopen it.'],
+    install:['매니저를 업데이트하지 못했습니다. 현재 앱은 그대로 사용할 수 있습니다.','The update failed. You can keep using this version.'],
+    recovery:['기존 앱을 복원하지 못했습니다. 열린 폴더에 보관한 사본을 확인해 주세요.','Could not restore the previous app. Check the copy in the folder that opened.'],
     busy:['다른 작업이 진행 중입니다.','Another task is running.']
   }
   if(/^http\d+$/.test(code))return t('서버 응답 오류 · ','Server response · ')+code.slice(4)
@@ -51,6 +55,7 @@ function review(items,batch=false){
   const selected=new Map(),versions=new Map(items.map(p=>[p.id,p.version]))
   const total=el('strong','total')
   const start=button(t('다운로드 시작','Start download'),()=>{
+    if(manager.applying){notify(errorMessage('busy'));return}
     if(!selected.size)return
     if([...selected].some(([key,file])=>!stillAvailable(key,versions.get(key),file))){
       start.disabled=true;notify(errorMessage('changed'));return
@@ -154,6 +159,7 @@ function activityBadge(){
 }
 function updateActivity(){
   activityBadge()
+  if($('managerSection')&&manager.available&&!manager.applying)managerControls($('managerSection'))
   if(activePanel==='activity')activity(true)
 }
 function onProgress(data){
