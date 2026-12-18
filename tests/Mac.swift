@@ -96,6 +96,44 @@ import CryptoKit
         let remainder=try fm.contentsOfDirectory(atPath:root.path).filter{$0.hasSuffix(".part")}
         expect(remainder.isEmpty,"partial cleanup")
         session.invalidateAndCancel()
+        // This signed dummy bundle is never launched. All exchanges happen inside the test directory.
+        let original=root.appendingPathComponent("Original.app")
+        try fm.createDirectory(at:original,withIntermediateDirectories:false)
+        let old=original.appendingPathComponent("keep")
+        try Data("original".utf8).write(to:old)
+        let buildFolder=root.appendingPathComponent(release!.folder)
+        let new=buildFolder.appendingPathComponent(ManagerUpdate.appName)
+        let bin=new.appendingPathComponent("Contents/MacOS/Manager")
+        try fm.createDirectory(at:bin.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try fm.copyItem(at:URL(fileURLWithPath:CommandLine.arguments[0]),to:bin)
+        let plist=["CFBundleIdentifier":ManagerUpdate.identifier,"CFBundleExecutable":"Manager","CFBundlePackageType":"APPL",
+                   "CFBundleShortVersionString":"0.2.1","CFBundleVersion":"22"]
+        try PropertyListSerialization.data(fromPropertyList:plist,format:.xml,options:0).write(to:new.appendingPathComponent("Contents/Info.plist"))
+        func run(_ tool:String,_ arguments:[String])throws{
+            let cmd=Process();cmd.executableURL=URL(fileURLWithPath:tool);cmd.arguments=arguments
+            try cmd.run();cmd.waitUntilExit()
+            expect(cmd.terminationStatus==0,tool)
+        }
+        try run("/usr/bin/codesign",["--force","--sign","-",new.path])
+        let raw=root.appendingPathComponent("dummy.zip")
+        try run("/usr/bin/ditto",["-c","-k","--keepParent",buildFolder.path,raw.path])
+        let plan=try ManagerInstall.staging(beside:original)
+        defer{plan.cleanup()}
+        let archive=try Sources.publish(raw,dir:plan.work,source:release!.source)
+        let zip=try Data(contentsOf:archive)
+        let fixtureUpdate=ManagerUpdate(number:"0.2.1",build:22,bytes:Int64(zip.count),hash:SHA256.hash(data:zip).map{String(format:"%02x",$0)}.joined())
+        do{try plan.prepare(release!);expect(false,"changed ZIP accepted")}
+        catch{expect(fm.fileExists(atPath:old.path),"unverified archive leaves original intact")}
+        try plan.prepare(fixtureUpdate)
+        try plan.swap(fixtureUpdate)
+        expect(fm.isExecutableFile(atPath:original.appendingPathComponent("Contents/MacOS/Manager").path),"replace")
+        let attributes=try original.resourceValues(forKeys:[.quarantinePropertiesKey])
+        expect(attributes.quarantineProperties != nil,"updated app keeps quarantine")
+        try plan.swap(fixtureUpdate)
+        expect(try Data(contentsOf:old)==Data("original".utf8),"atomic rollback")
+        let symbolic=root.appendingPathComponent("Redirect.app")
+        try fm.createSymbolicLink(at:symbolic,withDestinationURL:original)
+        expect((try? ManagerInstall.staging(beside:symbolic))==nil,"do not replace symlinks")
         print("PASS \(tests) macOS inventory and download checks")
     }
 }

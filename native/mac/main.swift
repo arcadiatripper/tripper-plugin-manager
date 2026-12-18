@@ -86,6 +86,7 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool{true}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply{
+        if host.installing || host.confirming{return .terminateCancel}
         if awaitingQuit{return .terminateLater}
         if host.hasDownload{
             let alert=NSAlert()
