@@ -10,6 +10,7 @@ namespace Tripper {
     // Paths come from the running binary, never a command-line destination or a web message.
     internal static class ManagerHandoff {
         internal static Action<string> Report=message=>{};
+        internal static Action<string> Warn=message=>MessageBox.Show(message,"tripper");
         internal const string MutexName=@"Local\TripperPluginManager.02";
         static string Signal(ManagerInstall work){return @"Local\"+work.Id;}
         static string Home {get{return Path.GetDirectoryName(Application.ExecutablePath);}}
@@ -68,8 +69,8 @@ namespace Tripper {
                 return 0;
             }catch(Exception error){
                 Report(error.ToString());
-                if(stopped)MessageBox.Show("업데이트를 마치지 못했습니다. 매니저 폴더를 확인해 주세요.\n"+
-                    "Update failed. Check the manager folder and recovery files in\n"+plan.Work,"tripper");
+                if(stopped)Warn("업데이트를 마치지 못했습니다. 매니저 폴더와 다음 위치의 복구 파일을 확인해 주세요.\n"+
+                    "Update failed. Check the manager folder and recovery files in\n"+plan.Work);
                 return 14;
             }
         }

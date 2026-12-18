@@ -71,15 +71,33 @@ if ($UpdateTest) {
     Set-Content -LiteralPath "$Harness/trial-only.txt" -Value 'isolated test'
     & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:winexe /platform:x64 "/out:$Harness/tripper plugin manager.exe" @AssemblyRefs @UpdateCode "$Harness/Trial.cs" tests/Handoff.cs
     if ($LASTEXITCODE -ne 0) { throw 'Update parent build failed.' }
+    $Before = (Get-FileHash "$Harness/tripper plugin manager.exe").Hash
     $Parent = Start-Process -FilePath "$Harness/tripper plugin manager.exe" -PassThru
     if (!$Parent.WaitForExit(90000)) { throw 'Update handoff timed out.' }
     $Parent.Refresh()
     if ($Parent.ExitCode -ne 0) { throw "Failed to transfer control $($Parent.ExitCode)" }
+    $Declined = $false
     for ($n=0; $n -lt 300; $n++) {
         if ((Test-Path "$Harness/reopened.txt") -and !(Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { break }
+        # Leave Windows protection on. In an unattended test only close our own fixture's prompt.
+        $Prompt = Get-Process -Name Update -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and $_.Path.StartsWith("$Harness\tripper-update-") -and $_.MainWindowTitle -eq 'Open File - Security Warning'
+        } | Select-Object -First 1
+        if ($Prompt) {
+            if ((Get-FileHash "$Harness/tripper plugin manager.exe").Hash -ne (Get-FileHash "$Trial/tripper plugin manager.exe").Hash) { throw 'Wrong executable at consent.' }
+            if ((Get-Content -LiteralPath "$Harness/tripper plugin manager.exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Missing internet mark.' }
+            if (!$Prompt.CloseMainWindow() -or !$Prompt.WaitForExit(12000)) { throw 'Could not cancel the fixture consent dialog.' }
+            if ((Get-FileHash "$Harness/tripper plugin manager.exe").Hash -ne $Before) { throw 'Original executable not recovered.' }
+            if ((Test-Path "$Harness/reopened.txt") -or (Test-Path "$Harness/ui/index.html")) { throw 'Cancelled launch left new app files.' }
+            $Declined = $true
+            break
+        }
         Start-Sleep -Milliseconds 100
     }
     if (Test-Path "$Harness/handoff.log") { Get-Content "$Harness/handoff.log" }
+    if ($Declined) {
+        Write-Host 'PASS Windows signed update, exit, replacement, internet mark, system consent and rollback on cancellation. Successful restart requires interactive consent.'
+    } else {
     if (!(Test-Path "$Harness/reopened.txt") -or (Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) {
         Get-Process -Name 'Update','tripper plugin manager' -ErrorAction SilentlyContinue | Format-Table Name,Id,MainWindowTitle
         Get-ChildItem "$Harness" -Recurse -File | ForEach-Object { Write-Host $_.FullName.Substring($Harness.FullName.Length) }
@@ -88,6 +106,7 @@ if ($UpdateTest) {
     if ((Get-FileHash "$Harness/tripper plugin manager.exe").Hash -ne (Get-FileHash "$Trial/tripper plugin manager.exe").Hash) { throw 'Wrong executable after restart.' }
     if ((Get-Content -LiteralPath "$Harness/tripper plugin manager.exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Missing internet mark.' }
     Write-Host 'PASS Windows signed update, app exit, replacement, restart, internet mark and cleanup.'
+    }
 }
 if ($Test) {
     $Smoke = Start-Process -FilePath "$Output/tripper plugin manager.exe" -ArgumentList '--test' -Wait -PassThru

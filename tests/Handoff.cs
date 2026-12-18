@@ -10,6 +10,7 @@ class ManagerTrial {
         if(args.Length==2 && args[0]=="--finish-update"){
             var log=Path.Combine(Directory.GetParent(Path.GetDirectoryName(Application.ExecutablePath)).FullName,"handoff.log");
             ManagerHandoff.Report=message=>File.AppendAllText(log,message+Environment.NewLine);
+            ManagerHandoff.Warn=ManagerHandoff.Report;
             return ManagerHandoff.Finish(int.Parse(args[1]));
         }
         string home=Path.GetDirectoryName(Application.ExecutablePath);
