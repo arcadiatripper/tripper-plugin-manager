@@ -30,7 +30,7 @@ target="build/windows"
 stage=$(mktemp -d "build/win-stage.XXXXXX")
 mkdir -p "$stage/ui/assets" "$stage/notices"
 set -- "/r:$ref/mscorlib.dll"
-for lib in System System.Core System.Drawing System.Net.Http System.Web System.Web.Extensions System.Windows.Forms System.Xml System.Configuration System.Runtime.Serialization; do
+for lib in System System.Core System.Drawing System.IO.Compression System.Net.Http System.Web System.Web.Extensions System.Windows.Forms System.Xml System.Configuration System.Runtime.Serialization; do
   set -- "$@" "/r:$ref/$lib.dll"
 done
 for lib in Core WinForms; do

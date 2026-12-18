@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
@@ -150,6 +151,56 @@ class PortableTests {
             }
         }
     }
+    static void ReplacementChecks(string temp){
+        var candidate=Path.Combine("build","updates-test",ManagerUpdate.AppName);
+        if(!File.Exists(candidate)){Console.WriteLine("Use tests/windows.sh or tools/build-windows.ps1 -UpdateTest for replacement checks.");return;}
+        var home=Path.Combine(temp,"manager room");
+        Directory.CreateDirectory(Path.Combine(home,"ui"));
+        string exe=Path.Combine(home,ManagerUpdate.AppName),html=Path.Combine(home,"ui","index.html"),keep=Path.Combine(home,"START.md");
+        File.WriteAllText(exe,"old");File.WriteAllText(html,"old UI");File.WriteAllText(keep,"personal file");
+        var plan=ManagerInstall.Create(home);
+        var zipdir="tripper-plugin-manager-0.2.0-Windows-x64";
+        string archive=Path.Combine(plan.Work,zipdir+".zip");
+        using(var file=File.Create(archive))
+        using(var zip=new ZipArchive(file,ZipArchiveMode.Create)){
+            var path=Path.GetFullPath("build/windows");
+            foreach(var fileName in Directory.GetFiles(path,"*",SearchOption.AllDirectories)){
+                var name=Path.GetRelativePath(path,fileName).Replace('\\','/');
+                zip.CreateEntryFromFile(name==ManagerUpdate.AppName?candidate:fileName,zipdir+"/"+name);
+            }
+            zip.CreateEntryFromFile(html,zipdir+"/START.md");
+        }
+        using(var signer=ECDsa.Create(ECCurve.NamedCurves.nistP256)){
+            var point=signer.ExportParameters(false).Q;
+            var key=Convert.ToBase64String(new byte[]{4}.Concat(point.X).Concat(point.Y).ToArray());
+            var release="tripper-manager-v1|0.2.0|22|123|"+new string('e',64)+"|"+new FileInfo(archive).Length+"|"+ManagerInstall.Digest(archive);
+            var signature=Convert.ToBase64String(signer.SignData(Encoding.UTF8.GetBytes(release),HashAlgorithmName.SHA256));
+            var envelope=JsonSerializer.Serialize(new{release,signature});
+            var update=ManagerUpdate.Verified(envelope,key);
+            Check(update!=null && update.Available,"trusted fixture");
+            int marked=0;
+            plan.Prepare(update,f=>marked++);
+            Check(marked>=15,"all manager files marked");
+            bool refused=false;
+            try{plan.Apply(()=>{throw new IOException("simulate launch refusal");});}catch(IOException){refused=true;}
+            Check(refused && File.ReadAllText(exe)=="old" && File.ReadAllText(html)=="old UI","executable and UI rollback");
+            Check(!File.Exists(Path.Combine(home,"ui","boot.js")),"new files removed on rollback");
+            var next=ManagerInstall.Create(home);
+            File.Copy(archive,Path.Combine(next.Work,zipdir+".zip"));
+            next.Prepare(update,f=>{});
+            next.Apply(()=>Check(ManagerInstall.Digest(exe)==ManagerInstall.Digest(candidate),"new executable placed last"));
+            Check(File.ReadAllText(keep)=="personal file" && File.ReadAllText(Path.Combine(next.Previous,ManagerUpdate.AppName))=="old","preserve other files");
+            next.DiscardDownloads();
+            var name=Path.Combine("build","updates-test");
+            File.WriteAllText(Path.Combine(name,"trial.txt"),key);
+            File.WriteAllText(Path.Combine(name,"trial.json"),envelope);
+            File.Copy(archive,Path.Combine(name,zipdir+".zip"),true);
+            using(var change=File.OpenWrite(archive))change.WriteByte(0);
+            bool rejected=false;
+            try{plan.Prepare(update,f=>{});}catch(InvalidDataException){rejected=true;}
+            Check(rejected,"rehash before extraction");
+        }
+    }
     static void UpdateChecks(){
         string Fixture(string file)=>File.ReadAllText(Path.Combine("build","updates-test",file));
         var key=Fixture("public.txt");
@@ -165,7 +216,7 @@ class PortableTests {
         UpdateChecks();
         string temp=Path.Combine(Path.GetTempPath(),"tripper-check-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        try{await Run(temp);if(args.Contains("--live"))await Live(temp);return 0;}catch(Exception e){Console.WriteLine("FAIL "+e.Message);return 1;}
+        try{ReplacementChecks(temp);await Run(temp);if(args.Contains("--live"))await Live(temp);return 0;}catch(Exception e){Console.WriteLine("FAIL "+e);return 1;}
         finally{Directory.Delete(temp,true);}
     }
 }

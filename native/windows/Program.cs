@@ -27,8 +27,16 @@ namespace Tripper {
         private static int Main(string[] args){
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if(args.Length==2 && args[0]=="--finish-update" && int.TryParse(args[1],out int oldPid))
+                return ManagerHandoff.Finish(oldPid);
+            if(args.Length==3 && args[0]=="--updated" && int.TryParse(args[2],out int helperPid))
+                Task.Run(()=>ManagerHandoff.OnRestart(args[1],helperPid));
+            return Start(args);
+        }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static int Start(string[] args){
             bool test=Array.IndexOf(args,"--test")>=0;
-            using(var mutex=new Mutex(true,test?null:@"Local\TripperPluginManager.02",out bool unique)){
+            using(var mutex=new Mutex(true,test?null:ManagerHandoff.MutexName,out bool unique)){
                 if(!unique){MessageBox.Show("이미 실행 중입니다.  ·  Already running.","tripper");return 0;}
                 try{
                     using(var window=new Manager(test)){
@@ -59,6 +67,9 @@ namespace Tripper {
         readonly Settings config;
         readonly CancellationTokenSource shuttingDown=new CancellationTokenSource();
         CancellationTokenSource download;
+        ManagerUpdate managerRelease;
+        string managerEnvelope;
+        bool fetchingManager,installingManager,checkingManager;
         Inventory inventory=new Inventory();
         bool scanning,pending,closing,started,allowQuit;
         internal int ExitCode=0;
@@ -188,6 +199,7 @@ namespace Tripper {
             }
         }
         void Quitting(object sender,FormClosingEventArgs args){
+            if(installingManager && !allowQuit){args.Cancel=true;return;}
             if(!allowQuit&&download!=null){
                 args.Cancel=true;
                 if(closing)return;
@@ -289,6 +301,57 @@ namespace Tripper {
                 if(closing){allowQuit=true;BeginInvoke(new Action(Close));}
             }
         }
+        async Task CheckManager(){
+            if(checkingManager || fetchingManager)return;
+            checkingManager=true;
+            managerRelease=null;managerEnvelope=null;
+            try{
+                var data=await new Transfer(client).Fetch(new Uri(ManagerUpdate.Feed),2048,null,null,null,shuttingDown.Token);
+                var release=ManagerUpdate.Verified(data.text);
+                if(release==null){Emit("manager",new{error=data.error??"signature"});return;}
+                if(release.Available){managerRelease=release;managerEnvelope=data.text;}
+                Emit("manager",new{available=release.Available,version=release.Number,size=release.Bytes});
+            }catch{Emit("manager",new{error="offline"});}
+            finally{checkingManager=false;}
+        }
+        async Task ApplyManager(){
+            var release=managerRelease;
+            if(testing || download!=null || checkingManager || release==null || !release.Available){
+                Emit("managerDone",new{error="busy"});return;
+            }
+            ManagerInstall plan=null;
+            bool handedOff=false;
+            try{
+                installingManager=true;
+                string prompt=Tr("tripper plugin manager "+release.Number+"을 받아 다시 열까요?\n플러그인과 설정은 그대로 유지됩니다.",
+                    "Update and reopen tripper plugin manager "+release.Number+"?\nYour plug-ins and settings stay in place.");
+                if(MessageBox.Show(this,prompt,"tripper",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Emit("managerDone",new{error="cancelled"});return;}
+                plan=ManagerInstall.Create(Path.GetDirectoryName(Application.ExecutablePath));
+                installingManager=false;
+                fetchingManager=true;download=new CancellationTokenSource();
+                var token=download.Token;
+                IProgress<long> progress=new Progress<long>(bytes=>{if(fetchingManager)Emit("managerProgress",new{bytes});});
+                var result=await Task.Run(()=>new Transfer(client).Fetch(release.Source,release.Bytes,release.Hash,plan.Work,progress.Report,token));
+                fetchingManager=false;
+                if(closing || token.IsCancellationRequested || result.error!=null){
+                    Emit("managerDone",new{error=token.IsCancellationRequested?"cancelled":result.error});return;
+                }
+                installingManager=true;
+                Emit("managerProgress",new{installing=true});
+                handedOff=await ManagerHandoff.Begin(plan,managerEnvelope);
+                if(!handedOff)Emit("managerDone",new{error="install"});
+            }catch{Emit("managerDone",new{error=plan==null?"location":"install"});}
+            finally{
+                if(!handedOff && plan!=null){
+                    plan.DiscardDownloads();
+                    try{File.Delete(plan.Helper);Directory.Delete(plan.Work,false);}catch(IOException){}catch(UnauthorizedAccessException){}
+                }
+                fetchingManager=false;installingManager=false;
+                download?.Dispose();download=null;
+                if(handedOff || closing){closing=true;allowQuit=true;BeginInvoke(new Action(Close));}
+            }
+        }
         async Task Feed(string id){
             if(testing || !Sources.Feeds.TryGetValue(id,out string source)||!feeds.Add(id))return;
             try{
@@ -314,7 +377,7 @@ namespace Tripper {
             }
         }
         async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
-            if(closing || e.Source!=Home || view.CoreWebView2.Source!=Home)return;
+            if(closing || installingManager || e.Source!=Home || view.CoreWebView2.Source!=Home)return;
             string cmd="",id="";
             try {
                 string raw=e.WebMessageAsJson;
@@ -329,6 +392,7 @@ namespace Tripper {
                         var ready=Paths();
                         ready["os"]="win";ready["arch"]="x64";ready["system"]=Environment.OSVersion.Version.ToString();
                         ready["prefs"]=config.prefs;ready["test"]=testing;
+                        ready["managerVersion"]=ManagerUpdate.CurrentVersion;
                         Emit("ready",ready);
                         await Scan();break;
                     case "save":
@@ -337,10 +401,13 @@ namespace Tripper {
                             config.prefs=p;Save();
                         }break;
                     case "scan":await Scan();break;
+                    case "checkManager":await CheckManager();break;
+                    case "applyManager":await ApplyManager();break;
+                    case "cancelManager":if(fetchingManager)download?.Cancel();break;
                     case "feed":await Feed(id);break;
                     case "notice":await Notice(id,Value(msg,"version"));break;
                     case "download":await StartDownload(msg,id);break;
-                    case "cancel":download?.Cancel();break;
+                    case "cancel":if(!fetchingManager)download?.Cancel();break;
                     case "reveal":
                         if(inventory.Locations.TryGetValue(id,out string file))Reveal(file);
                         else Emit("error",new{error="gone"});break;

@@ -30,9 +30,9 @@ jobs:
           node tests/core.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Catalog tests failed' }
           node tests/beta-files.cjs
-      - name: Compile the desktop application
+      - name: Compile the desktop application and exercise a signed update in an isolated folder
         shell: pwsh
-        run: ./tools/build-windows.ps1
+        run: ./tools/build-windows.ps1 -UpdateTest
       - name: Test inventory and download the published flipper VST3 into temporary storage
         shell: pwsh
         run: dotnet run --project tests/TransferChecks.csproj -c Release -- --live

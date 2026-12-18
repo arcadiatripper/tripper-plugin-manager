@@ -1,6 +1,6 @@
 # Windows 10/11 x64, PowerShell and a .NET SDK. Creates an app folder without installing anything.
 [CmdletBinding()]
-param([switch]$Test)
+param([switch]$Test,[switch]$UpdateTest)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -37,7 +37,7 @@ if ($Sdk -notmatch '^([^ ]+) \[(.*)\]$') { throw 'Install a supported .NET SDK f
 $Compiler = Join-Path $Matches[2] ($Matches[1] + '/Roslyn/bincore/csc.dll')
 $Framework = Expand-VerifiedPackage 'microsoft.netframework.referenceassemblies.net48' '1.0.3' '8a7e348538e7eb91351696911689f49e3d4f63f8bab517432bbe159b8b1104a2'
 $WebView = Expand-VerifiedPackage 'microsoft.web.webview2' '1.0.4402.50' 'ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b'
-$AssemblyRefs = foreach ($Lib in @('mscorlib','System','System.Core','System.Drawing','System.Net.Http','System.Web','System.Web.Extensions','System.Windows.Forms','System.Xml','System.Configuration','System.Runtime.Serialization')) {
+$AssemblyRefs = foreach ($Lib in @('mscorlib','System','System.Core','System.Drawing','System.IO.Compression','System.Net.Http','System.Web','System.Web.Extensions','System.Windows.Forms','System.Xml','System.Configuration','System.Runtime.Serialization')) {
     "/r:$Framework/build/.NETFramework/v4.8/$Lib.dll"
 }
 foreach ($Lib in @('Core','WinForms')) {
@@ -54,6 +54,36 @@ Copy-Item -Path 'index.html','app.js','core.js','boot.js','panels.js','transfers
 Copy-Item -Path 'assets/*.woff2','assets/*.svg','assets/OFL.txt','assets/catalog.js','assets/catalog-ko.js' -Destination "$Stage/ui/assets"
 if (Test-Path $Output) { Move-Item -LiteralPath $Output -Destination "$Stage.previous" }
 Move-Item -LiteralPath $Stage -Destination $Output
+if ($UpdateTest) {
+    # This fixture never enters the release directory or the shipping executable.
+    $Trial = New-Item -ItemType Directory -Force -Path "$Build/updates-test"
+    $UpdateCode = @('native/windows/ManagerHandoff.cs','native/windows/ManagerInstall.cs','native/windows/Transfer.cs')
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:HANDOFF /target:winexe /platform:x64 "/out:$Trial/tripper plugin manager.exe" @AssemblyRefs @UpdateCode native/windows/ManagerUpdate.cs tests/NextManager.cs
+    if ($LASTEXITCODE -ne 0) { throw 'Update fixture build failed.' }
+    & dotnet run --project tests/TransferChecks.csproj -c Release
+    if ($LASTEXITCODE -ne 0) { throw 'Update verification tests failed.' }
+    $Public = (Get-Content -Raw -LiteralPath "$Trial/trial.txt").Trim()
+    if ($Public -cnotmatch '^[A-Za-z0-9+/]{87}=$') { throw 'Bad fixture key.' }
+    $Pinned = (Get-Content -Raw -LiteralPath 'tools/update-public.txt').Trim()
+    $Harness = New-Item -ItemType Directory -Path "$Trial/trial $([guid]::NewGuid().ToString('N'))"
+    (Get-Content -Raw native/windows/ManagerUpdate.cs).Replace($Pinned,$Public) | Set-Content -Encoding utf8 "$Harness/Trial.cs"
+    Copy-Item "$Trial/trial.json","$Trial/tripper-plugin-manager-0.2.0-Windows-x64.zip" -Destination $Harness
+    Set-Content -LiteralPath "$Harness/trial-only.txt" -Value 'isolated test'
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:winexe /platform:x64 "/out:$Harness/tripper plugin manager.exe" @AssemblyRefs @UpdateCode "$Harness/Trial.cs" tests/Handoff.cs
+    if ($LASTEXITCODE -ne 0) { throw 'Update parent build failed.' }
+    $Parent = Start-Process -FilePath "$Harness/tripper plugin manager.exe" -PassThru
+    if (!$Parent.WaitForExit(90000)) { throw 'Update handoff timed out.' }
+    $Parent.Refresh()
+    if ($Parent.ExitCode -ne 0) { throw "Failed to transfer control $($Parent.ExitCode)" }
+    for ($n=0; $n -lt 300; $n++) {
+        if ((Test-Path "$Harness/reopened.txt") -and !(Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if (!(Test-Path "$Harness/reopened.txt") -or (Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { throw 'No restart or incomplete cleanup.' }
+    if ((Get-FileHash "$Harness/tripper plugin manager.exe").Hash -ne (Get-FileHash "$Trial/tripper plugin manager.exe").Hash) { throw 'Wrong executable after restart.' }
+    if ((Get-Content -LiteralPath "$Harness/tripper plugin manager.exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Missing internet mark.' }
+    Write-Host 'PASS Windows signed update, app exit, replacement, restart, internet mark and cleanup.'
+}
 if ($Test) {
     $Smoke = Start-Process -FilePath "$Output/tripper plugin manager.exe" -ArgumentList '--test' -Wait -PassThru
     if ($Smoke.ExitCode -ne 0) { throw "Windows UI check failed with exit code $($Smoke.ExitCode)." }
