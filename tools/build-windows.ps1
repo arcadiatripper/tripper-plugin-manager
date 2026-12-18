@@ -46,16 +46,16 @@ foreach ($Lib in @('Core','WinForms')) {
     Copy-Item -LiteralPath $File -Destination $Stage
 }
 $Code = Get-ChildItem -Path 'native/windows/*.cs' -File | Select-Object -ExpandProperty FullName
-& dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:winexe /platform:x64 "/out:$Stage/Tripper.exe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest @AssemblyRefs @Code
+& dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:winexe /platform:x64 "/out:$Stage/tripper plugin manager.exe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest @AssemblyRefs @Code
 if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed.' }
-Copy-Item -Path 'native/windows/Tripper.exe.config',"$WebView/runtimes/win-x64/native/WebView2Loader.dll" -Destination $Stage
+Copy-Item -Path 'native/windows/tripper plugin manager.exe.config',"$WebView/runtimes/win-x64/native/WebView2Loader.dll" -Destination $Stage
 Copy-Item -Path "$WebView/LICENSE.txt","$WebView/NOTICE.txt",'docs/NOTICES.md' -Destination "$Stage/notices"
 Copy-Item -Path 'index.html','app.js','core.js','boot.js','panels.js','transfers.js','style.css' -Destination "$Stage/ui"
 Copy-Item -Path 'assets/*.woff2','assets/*.svg','assets/OFL.txt','assets/catalog.js','assets/catalog-ko.js' -Destination "$Stage/ui/assets"
 if (Test-Path $Output) { Move-Item -LiteralPath $Output -Destination "$Stage.previous" }
 Move-Item -LiteralPath $Stage -Destination $Output
 if ($Test) {
-    $Smoke = Start-Process -FilePath "$Output/Tripper.exe" -ArgumentList '--test' -Wait -PassThru
+    $Smoke = Start-Process -FilePath "$Output/tripper plugin manager.exe" -ArgumentList '--test' -Wait -PassThru
     if ($Smoke.ExitCode -ne 0) { throw "Windows UI check failed with exit code $($Smoke.ExitCode)." }
 }
-Write-Output "$Output/Tripper.exe"
+Write-Output "$Output/tripper plugin manager.exe"

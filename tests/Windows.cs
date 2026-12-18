@@ -38,7 +38,9 @@ class PortableTests {
         }
     }
     static async Task Run(string dir){
-        var exe="build/windows/Tripper.exe";
+        var exe="build/windows/tripper plugin manager.exe";
+        Check(File.Exists(exe+".config"),"configuration matches the executable name");
+        Check(Directory.GetFiles("build/windows","*.exe").Length==1,"one Windows launcher");
         using(var stream=File.OpenRead(exe))
         using(var pe=new PEReader(stream)){
             Check(pe.PEHeaders.CoffHeader.Machine==Machine.Amd64,"x64");
@@ -46,6 +48,8 @@ class PortableTests {
             Check(pe.PEHeaders.PEHeader.ResourceTableDirectory.Size>10000,"icon/manifest");
             var md=pe.GetMetadataReader();
             Check(md.GetAssemblyDefinition().Version.ToString()=="0.2.0.0","version");
+            Check(md.GetString(md.GetAssemblyDefinition().Name)=="tripper plugin manager","assembly name");
+            Check(md.GetString(md.GetModuleDefinition().Name)==Path.GetFileName(exe),"module name");
             var refs=md.AssemblyReferences.Select(r=>md.GetString(md.GetAssemblyReference(r).Name));
             foreach(string dll in new[]{"Microsoft.Web.WebView2.Core","Microsoft.Web.WebView2.WinForms"}){
                 Check(refs.Contains(dll)&&File.Exists("build/windows/"+dll+".dll"),dll);

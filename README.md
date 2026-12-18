@@ -6,10 +6,12 @@
 
 Browse instruments and effects, compare installed versions and download files for your computer. The optional flipper beta is separate from stable update checks. This app does not run installers.
 
+[홈페이지](https://arcadiatripper.com/ko/updater/) · [Website](https://arcadiatripper.com/en/updater/)
+
 ## Platforms
 
 - macOS 12.3 or newer, Universal. The build is ad hoc signed and has no Apple notarization.
-- Windows 10/11 x64, .NET Framework 4.8 and Edge WebView2 Runtime. The build is unsigned.
+- Windows 10/11 x64, .NET Framework 4.8 and Edge WebView2 Runtime. The build is unsigned. Extract the full ZIP and open `tripper plugin manager.exe` from its folder.
 
 ## Build and check
 

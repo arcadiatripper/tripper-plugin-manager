@@ -1,17 +1,21 @@
 # tripper plugin manager 0.2.0
 
-[홈페이지 · Website](https://arcadiatripper.com/ko/flipper/#updater) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0)
+[홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0)
 
 ## flipper 받기
 
 1. 사용 중인 컴퓨터에 맞는 매니저 ZIP을 풀어 주세요.
    - macOS 12.3 이상에서 `tripper plugin manager.app`을 여세요. Apple Silicon과 Intel을 모두 지원합니다. 임시 서명 상태로 Apple 공증을 받지 않았습니다.
-   - Windows 10/11 x64에서 압축을 푼 폴더 안의 `Tripper.exe`를 여세요. DLL 파일과 `ui` 폴더를 함께 보관하세요. 앱은 서명되지 않았으며 .NET Framework 4.8과 [WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다.
+   - Windows 10/11 x64에서는 ZIP 전체를 새 폴더에 풀고 `tripper plugin manager.exe`를 여세요. DLL 파일과 `ui` 폴더를 함께 보관하세요. 앱은 서명되지 않았으며 .NET Framework 4.8과 [WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다.
 2. **모든 플러그인**에서 `flipper`를 찾아 상세 화면을 열고 **베타 다운로드**를 누르세요. 이미 같은 버전이 있으면 **다시 받기**로 표시됩니다. 운영체제와 형식, 저장 위치를 확인하고 **다운로드 시작**을 누르세요.
 3. **다운로드**의 폴더 아이콘을 눌러 ZIP을 찾으세요. 매니저가 파일 크기와 SHA-256을 확인합니다. 직접 받으실 때는 공식 릴리스의 `SHA256SUMS.txt`와 비교해 주세요. 운영체제가 실행을 차단하면 먼저 출처를 확인해 주세요.
 4. 곡을 저장하고 DAW를 완전히 종료한 뒤 ZIP을 풀고 `README.txt`의 설치 방법을 따라 주세요. 매니저는 플러그인을 자동으로 설치하거나 교체하지 않습니다. 설치 후 **다시 스캔**으로 확인하세요.
 
-[flipper 설치와 복원](https://arcadiatripper.com/ko/flipper/manual/#ch1) · [업데이터 사용법](https://arcadiatripper.com/ko/flipper/manual/#manager)
+[flipper 설치와 복원](https://arcadiatripper.com/ko/flipper/manual/#ch1) · [업데이터 사용법](https://arcadiatripper.com/ko/updater/#flipper)
+
+## 오픈소스 플러그인
+
+**오픈소스** 목록에서 악기나 이펙트를 선택하세요. **자세히 → 다운로드**에서 컴퓨터에 맞는 파일과 저장 위치를 검토한 뒤 **다운로드 시작**을 누르세요. 사용 중인 환경에 맞는 파일이 없으면 제작자 페이지에서 지원 환경을 확인해 주세요.
 
 ## 업데이트와 개인정보
 
@@ -21,11 +25,13 @@
 
 ## Download flipper
 
-1. Extract the manager ZIP. On macOS 12.3 or later, open `tripper plugin manager.app`. It includes Intel and Apple Silicon code, is ad hoc signed and has no Apple notarization. On Windows 10/11 x64, keep `Tripper.exe` with its DLLs and `ui` folder. The Windows build is unsigned and needs .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+1. Extract the manager ZIP. On macOS 12.3 or later, open `tripper plugin manager.app`. It includes Intel and Apple Silicon code, is ad hoc signed and has no Apple notarization. On Windows 10/11 x64, extract the entire ZIP to a new folder. Run `tripper plugin manager.exe` with its DLLs and `ui` folder. The Windows build is unsigned and needs .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 2. Search for `flipper` under **All plugins**. Open its details and select **Download beta** or **Download again**. Check the format, filename and destination, then select **Start download**.
 3. Use the folder icon in **Downloads** to locate the ZIP. The manager checks its size and SHA-256. For direct downloads, compare the digest with `SHA256SUMS.txt` from the official release. If your system blocks the app, check its origin first.
 4. Save your session, quit your DAW, extract the ZIP and follow `README.txt` inside. Run a new scan after installation. The manager never launches installers or replaces plug-ins automatically.
 
+To get third-party instruments and effects, select **Open source**, then **Details → Download**. Review the file and destination before choosing **Start download**. If a compatible download is unavailable, check the developer’s website.
+
 The beta is a manual download. Checking for the first stable flipper release is optional. Your installed plug-in list stays on your computer. Catalog and release checks contact their publishers once a day by default. You can switch these checks to manual in settings.
 
-[Direct download](https://arcadiatripper.com/en/flipper/#download) · [Installation and recovery](https://arcadiatripper.com/en/flipper/manual/#ch1) · [Manager guide](https://arcadiatripper.com/en/flipper/manual/#manager)
+[Direct download](https://arcadiatripper.com/en/flipper/#download) · [Installation and recovery](https://arcadiatripper.com/en/flipper/manual/#ch1) · [Manager guide](https://arcadiatripper.com/en/updater/#flipper)

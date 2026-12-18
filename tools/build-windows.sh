@@ -39,13 +39,13 @@ for lib in Core WinForms; do
   cp "$dll" "$stage/"
 done
 "$dotnet" "$csc" /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /platform:x64 \
-  /target:winexe /out:"$stage/Tripper.exe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest \
+  /target:winexe /out:"$stage/tripper plugin manager.exe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest \
   "$@" native/windows/*.cs
-cp native/windows/Tripper.exe.config build/wv/runtimes/win-x64/native/WebView2Loader.dll "$stage/"
+cp "native/windows/tripper plugin manager.exe.config" build/wv/runtimes/win-x64/native/WebView2Loader.dll "$stage/"
 cp build/wv/LICENSE.txt build/wv/NOTICE.txt "$stage/notices/"
 if [ -f docs/NOTICES.md ]; then cp docs/NOTICES.md "$stage/notices/"; fi
 cp index.html app.js core.js boot.js panels.js transfers.js style.css "$stage/ui/"
 cp assets/*.woff2 assets/*.svg assets/OFL.txt assets/catalog.js assets/catalog-ko.js "$stage/ui/assets/"
 if [ -d "$target" ]; then mv "$target" "$stage.previous"; fi
 mv "$stage" "$target"
-file "$target/Tripper.exe"
+file "$target/tripper plugin manager.exe"

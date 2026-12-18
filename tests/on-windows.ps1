@@ -18,15 +18,16 @@ if ((Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash -ne $Hash) { throw '
 $Lab = Join-Path ([IO.Path]::GetTempPath()) ('tripper-release-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $Zip -DestinationPath $Lab
 $App = Join-Path $Lab $Base
-$Exe = Join-Path $App 'Tripper.exe'
-foreach ($Name in @('Tripper.exe','Tripper.exe.config','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll',
+$Exe = Join-Path $App 'tripper plugin manager.exe'
+foreach ($Name in @('tripper plugin manager.exe','tripper plugin manager.exe.config','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll',
                     'Microsoft.Web.WebView2.WinForms.dll','ui/index.html','ui/assets/catalog.js','ui/assets/catalog-ko.js','notices/LICENSE.txt','START.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $App $Name) -PathType Leaf)) { throw "File missing: $Name" }
 }
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion -ne '0.2.0.0') { throw 'Unexpected executable version.' }
+if (@(Get-ChildItem -LiteralPath $App -File -Filter '*.exe').Count -ne 1) { throw 'Expected one launcher.' }
 $Signature = Get-AuthenticodeSignature -LiteralPath $Exe
 if ($Signature.Status -notin @('Valid','NotSigned')) { throw "Signature validation failed: $($Signature.Status)" }
-Write-Output "Tripper.exe Authenticode: $($Signature.Status)"
+Write-Output "tripper plugin manager.exe Authenticode: $($Signature.Status)"
 if ($Signature.Status -eq 'NotSigned') { Write-Warning 'Unsigned build. Check the source and checksum before use.' }
 $Run = Start-Process -FilePath $Exe -ArgumentList '--test' -WorkingDirectory $App -PassThru
 if (!$Run.WaitForExit(60000)) { throw 'Windows test did not return. Close the test window before retrying.' }
