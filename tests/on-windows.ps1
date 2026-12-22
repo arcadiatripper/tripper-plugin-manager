@@ -20,7 +20,7 @@ Expand-Archive -LiteralPath $Zip -DestinationPath $Lab
 $App = Join-Path $Lab $Base
 $Exe = Join-Path $App 'tripper plugin manager.exe'
 foreach ($Name in @('tripper plugin manager.exe','tripper plugin manager.exe.config','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll',
-                    'Microsoft.Web.WebView2.WinForms.dll','ui/index.html','ui/assets/catalog.js','ui/assets/catalog-ko.js','notices/LICENSE.txt','START.md')) {
+                    'Microsoft.Web.WebView2.WinForms.dll','ui/index.html','ui/report.js','ui/assets/catalog.js','ui/assets/catalog-ko.js','notices/LICENSE.txt','START.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $App $Name) -PathType Leaf)) { throw "File missing: $Name" }
 }
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion -ne '0.2.1.22') { throw 'Unexpected manager build.' }

@@ -220,6 +220,7 @@ function receive(type,data){
     case 'notice':onNotice(data);break
     case 'progress':onProgress(data);break
     case 'download':onDownload(data);break
+    case 'report':reportResult(data);break
     case 'error':notify(errorMessage(data.error));break
     case 'exported':notify(t('설치 목록을 저장했습니다.','Inventory saved.'));break
     case 'settings':settings();break
@@ -240,6 +241,7 @@ $('format').onchange=e=>{format=e.target.value;reset()}
 $('sort').onclick=toggleSort
 $('gear').onclick=()=>settings()
 $('about').onclick=()=>settings('about')
+$('report').onclick=()=>openReport(false)
 $('activity').onclick=()=>activity()
 $('lang').onclick=()=>{prefs.language=t('en','ko');save();render()}
 $('scan').onclick=()=>{if(tab==='updates')checkNow();else send('scan')}

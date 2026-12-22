@@ -27,6 +27,12 @@
 
 **오픈소스** 목록에서 악기나 이펙트를 선택하세요. **자세히 → 다운로드**에서 컴퓨터에 맞는 파일과 저장 위치를 검토한 뒤 **다운로드 시작**을 누르세요. 사용 중인 환경에 맞는 파일이 없으면 제작자 페이지에서 지원 환경을 확인해 주세요.
 
+## 매니저 버그 제보
+
+오른쪽 아래 **버그 제보** 또는 **설정 → 정보 → 버그 제보**를 여세요. 문제가 생긴 순서와 화면에 나온 메시지를 적어 주세요. 이메일과 화면에 표시된 환경 정보는 선택 사항입니다. 개인 폴더 경로, 비밀번호, 라이선스 키는 적지 마세요.
+
+전송에 동의하고 **제보 보내기**를 누르면 Google 설문지로 접수합니다. 결과를 확인할 수 없으면 앱을 닫기 전까지 작성한 내용을 다시 열어 복사할 수 있습니다. 중복 접수를 막기 위해 자동으로 다시 보내지 않습니다. 앱이 열리지 않을 때는 [매니저 전용 설문지](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform)를 이용하세요.
+
 ## 업데이트와 개인정보
 
 - flipper 0.9.0 Beta는 직접 선택해서 받습니다. flipper의 첫 정식판 확인은 선택 사항입니다. 베타 다운로드에는 이 설정이 필요하지 않습니다.
@@ -42,6 +48,12 @@ Quit the old app and extract the entire [Windows 0.2.1 ZIP](https://github.com/a
 Choose **Settings → Updates → Manager update**. If an update is available, choose **Update** and confirm to replace and reopen the manager. Your plug-ins and preferences stay in place. Set **Check automatically** to **Manually** for on-demand checks only.
 
 Your operating system may ask before opening the updated app. If the folder is read-only or launch is blocked, check the file and its origin on the [official download page](https://arcadiatripper.com/en/updater/).
+
+## Report a manager bug
+
+Select **Report a bug** in the lower-right corner or under **Settings → About**. Describe your steps and any on-screen message. Email and the system details shown are optional. Leave out personal paths, passwords and license keys.
+
+After you agree and select **Send report**, the app submits your report through Google Forms. If receipt is uncertain, you can reopen and copy the draft until you quit. The app will not retry automatically. If the app cannot open, use the [manager report form](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform).
 
 ## Download flipper
 

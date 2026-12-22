@@ -44,7 +44,7 @@ done
 cp "native/windows/tripper plugin manager.exe.config" build/wv/runtimes/win-x64/native/WebView2Loader.dll "$stage/"
 cp build/wv/LICENSE.txt build/wv/NOTICE.txt "$stage/notices/"
 if [ -f docs/NOTICES.md ]; then cp docs/NOTICES.md "$stage/notices/"; fi
-cp index.html app.js core.js boot.js panels.js transfers.js style.css "$stage/ui/"
+cp index.html app.js core.js boot.js panels.js transfers.js report.js style.css "$stage/ui/"
 cp assets/*.woff2 assets/*.svg assets/OFL.txt assets/catalog.js assets/catalog-ko.js "$stage/ui/assets/"
 if [ -d "$target" ]; then mv "$target" "$stage.previous"; fi
 mv "$stage" "$target"

@@ -9,6 +9,7 @@
     <Compile Include="Windows.cs" />
     <Compile Include="../native/windows/Inventory.cs" />
     <Compile Include="../native/windows/Transfer.cs" />
+    <Compile Include="../native/windows/Report.cs" />
     <Compile Include="../native/windows/ManagerUpdate.cs" />
     <Compile Include="../native/windows/ManagerInstall.cs" />
   </ItemGroup>

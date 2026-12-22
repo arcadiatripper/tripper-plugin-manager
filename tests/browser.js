@@ -193,7 +193,34 @@ try{
    settings('updates')
  }
  checks={};click('pane-about');check(modalText(TPM.version),'version')
- click('close');click('lang');check($('heading').textContent==='All plugins','English');click('lang')
+ click('aboutReport');check(activePanel==='report'&&!$('back').hidden,'report from About')
+ click('back');check(panelPage==='about','report returns to About')
+ click('close');click('lang');check($('heading').textContent==='All plugins','English')
+ check($('report').textContent==='Report a bug','English report button')
+ click('report')
+ check($('reportSend').disabled&&!$('reportConsent').checked,'no report by default')
+ check($('content').querySelector('a').href===reportPage&&!reportPage.includes('?'),'fallback without personal information')
+ const fill=(id,text)=>{$(id).value=text;$(id).dispatchEvent(new Event('input',{bubbles:true}))}
+ const sentReports=()=>messages.filter(m=>m.cmd==='report')
+ fill('report-issue','Sample step & result + 한글')
+ choose('report-repeat','sometimes')
+ click('reportConsent');check(!$('reportSend').disabled,'consent with issue')
+ fill('report-email','invalid-email');check(!$('reportConsent').checked,'edits reset consent')
+ click('reportConsent');check($('reportSend').disabled,'invalid email')
+ fill('report-email','');click('reportInclude');click('reportConsent')
+ click('reportSend');click('reportSend')
+ const payload=sentReports()[0]
+ check(sentReports().length===1&&payload.repeat==='sometimes'&&!payload.system&&!payload.email&&payload.consent,'single post with optional data excluded')
+ fakeEvent('report',{id:'unrelated',ok:true});check(!!reportSending,'ignore stale receipt')
+ fakeEvent('report',{id:payload.id,ok:false})
+ check($('report-issue').value===payload.issue&&$('reportSend').disabled&&sentReports().length===1,'preserve draft without auto retry')
+ click('close');click('report');check($('report-issue').value===payload.issue,'draft in memory')
+ click('reportInclude');click('reportConsent');click('reportSend')
+ const retry=sentReports()[1]
+ check(retry.system.includes(TPM.version)&&!retry.system.includes('Example')&&!retry.system.includes('Dexed'),'only visible diagnostic fields')
+ fakeEvent('report',{id:retry.id,ok:true});check($('reportSent')&&!draft.issue,'receipt clears draft')
+ check(!JSON.stringify(prefs).includes(payload.issue)&&!messages.filter(m=>m.cmd==='save').some(m=>m.prefs.includes(payload.issue)),'report never enters settings')
+ click('close');click('lang')
  document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))
  check(document.activeElement===$('q'),'keyboard search')
  click('nav-updates');choose('format','VST3')
@@ -251,6 +278,7 @@ try{
  prefs.language=english?'en':'ko';prefs.theme=dark?'dark':'light'
  if(['general','paths','about'].includes(target)){go('all');settings(target)}
  else if(target==='settings'){go('all');settings('updates')}
+ else if(target==='report'){go('all');openReport()}
  else if(target==='manager'){go('all');checkManager();fakeEvent('manager',{version:'0.2.2',size:2345678,available:true});settings('updates')}
  else if(target==='grain'){go('tripper');detail(TPM.ids.grain)}
  else if(target==='detail'){go('all');detail(TPM.ids.dexed)}

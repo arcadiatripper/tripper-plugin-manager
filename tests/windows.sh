@@ -12,6 +12,6 @@ set --
 for dll in "$ref"/10.*/ref/net10.0/*.dll; do set -- "$@" "/r:$dll"; done
 "$dotnet" "$csc" /nologo /noconfig /nostdlib /deterministic /optimize+ /target:winexe /out:"build/updates-test/tripper plugin manager.exe" "$@" tests/NextManager.cs
 "$dotnet" "$csc" /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ \
- /define:NET8_0_OR_GREATER /target:exe /out:build/win-tests.dll "$@" native/windows/Inventory.cs native/windows/Transfer.cs native/windows/ManagerUpdate.cs native/windows/ManagerInstall.cs tests/Windows.cs
+ /define:NET8_0_OR_GREATER /target:exe /out:build/win-tests.dll "$@" native/windows/Inventory.cs native/windows/Transfer.cs native/windows/Report.cs native/windows/ManagerUpdate.cs native/windows/ManagerInstall.cs tests/Windows.cs
 echo '{"runtimeOptions":{"tfm":"net10.0","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}}' > build/win-tests.runtimeconfig.json
 "$dotnet" build/win-tests.dll "$mode"

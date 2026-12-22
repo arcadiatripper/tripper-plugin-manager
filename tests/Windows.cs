@@ -86,6 +86,16 @@ class PortableTests {
         Check(input.Items.Count==4,"standalone, bundle, CLAP, legacy and overlapping roots");
         Check(input.Locations.Count==4,"opaque tokens");
         Check(input.Warnings.Count==1,"missing custom root");
+        if(OperatingSystem.IsWindows()){
+            string deep=Path.Combine(dir,"한국어",new string('x',106),new string('y',106));
+            Directory.CreateDirectory(deep);
+            var plugin=Path.Combine(deep,"Long path.clap");
+            File.Copy(exe,plugin);
+            var native=NativePath.ForWin32(plugin);
+            Check(plugin.Length>=260 && NativePath.ForWin32(native)==native,"extended Windows path");
+            Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(native).FileVersion=="0.2.1.22","version in a long path");
+            Check(Transfer.TestMarker(deep),"internet mark in a long path");
+        }
         Check(Inventory.VersionText(" 1, 2, 3, 4 ")=="1.2.3.4","Windows version normalization");
         foreach(string invalid in new[]{"CON.exe","../a.zip","a%2Fpath.exe","bad%3Afoo.msi",".hidden.exe","CON .exe","setup.dmg","a.exe?b=2","a.exe#frag","LPT1.msi","bad.bat","path.exe%00"}){
             Check(Sources.FileName(new Uri(Root+invalid))==null,"reject "+invalid);
@@ -102,6 +112,16 @@ class PortableTests {
         Check(Transfer.Error(new WebException("test",WebExceptionStatus.Timeout))=="timeout","timeout");
         Check(Transfer.Error(new IOException(),true)=="write","disk error");
         Check(Transfer.Error(new InvalidOperationException())=="transfer","unexpected exception is not reported as offline");
+        Check(Report.Form(false,"example","","","","")==null,"no report without consent");
+        Check(Report.Form(true,"  ","","","","")==null,"required field");
+        Check(Report.Form(true,"example","","unknown","","")==null,"report choice");
+        using(var form=Report.Form(true,"A&B + 한글","","no","","")){
+            var body=await form.ReadAsStringAsync();
+            Check(body.Contains("A%26B+%2B+")&&body.Contains("entry.314466843=")&&!body.Contains("1883770094")&&!body.Contains("1689777247"),"encoding and optional fields");
+            using(var dummy=new HttpClient(new Handler())){
+                Check(!await Report.Submit(dummy,form,CancellationToken.None),"plain 200 without receipt is not confirmation");
+            }
+        }
         int marked=0;
         long read=0;
         using(var client=new HttpClient(fake)){

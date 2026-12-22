@@ -104,7 +104,7 @@ namespace Tripper {
             if(ext==".dll" && !LooksLikeVst2(file))return;
             string version="",company="";
             try {
-                var info=FileVersionInfo.GetVersionInfo(file);
+                var info=FileVersionInfo.GetVersionInfo(NativePath.ForWin32(file));
                 version=VersionText(string.IsNullOrWhiteSpace(info.ProductVersion)?info.FileVersion:info.ProductVersion);
                 company=(info.CompanyName??"").Trim();
                 if(company.Length>140)company=company.Substring(0,140);

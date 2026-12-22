@@ -52,7 +52,7 @@ namespace Tripper {
         static readonly string[] required={
             ManagerUpdate.AppName, ManagerUpdate.AppName+".config", "Microsoft.Web.WebView2.Core.dll",
             "Microsoft.Web.WebView2.WinForms.dll","WebView2Loader.dll","ui/index.html","ui/app.js",
-            "ui/core.js","ui/boot.js","ui/panels.js","ui/transfers.js","ui/style.css",
+            "ui/core.js","ui/boot.js","ui/panels.js","ui/transfers.js","ui/report.js","ui/style.css",
             "ui/assets/catalog.js","ui/assets/catalog-ko.js","ui/assets/tripper.svg","ui/assets/flipper.svg"
         };
         static bool Allowed(string name){
@@ -112,7 +112,7 @@ namespace Tripper {
             Require(required.All(contents.ContainsKey));
             var next=Path.Combine(Pending,ManagerUpdate.AppName);
             var id=AssemblyName.GetAssemblyName(next);
-            var info=FileVersionInfo.GetVersionInfo(next);
+            var info=FileVersionInfo.GetVersionInfo(NativePath.ForWin32(next));
             Require(id.Name=="tripper plugin manager" && id.Version.ToString(3)==release.Number &&
                 info.FileVersion==release.Number+"."+release.Build && info.ProductName=="tripper plugin manager");
         }

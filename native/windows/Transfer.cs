@@ -12,6 +12,16 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
 namespace Tripper {
+    // Win32 version resources and alternate streams can silently fail at MAX_PATH
+    // even if the managed file operations accepted the same absolute path.
+    internal static class NativePath {
+        internal static string ForWin32(string path){
+            if(Path.DirectorySeparatorChar!='\\' || path.Length<260)return path;
+            string full=Path.GetFullPath(path);
+            if(full.StartsWith(@"\\?\",StringComparison.Ordinal) || full.StartsWith(@"\\.\",StringComparison.Ordinal))return full;
+            return full.StartsWith(@"\\",StringComparison.Ordinal)?@"\\?\UNC\"+full.Substring(2):@"\\?\"+full;
+        }
+    }
     internal static class Sources {
         internal static readonly Dictionary<string,string> Feeds=new Dictionary<string,string>{
             {"grain","https://api.github.com/repos/arcadiatripper/flipper-sampler/releases/latest"},
@@ -97,7 +107,7 @@ namespace Tripper {
             uint creationDisposition,uint flagsAndAttributes,IntPtr templateFile);
         internal static void MarkInternet(string path) {
             // A failed Zone.Identifier write fails closed on unsupported volumes.
-            using(var handle=CreateFileW(path+":Zone.Identifier",0x40000000,0,IntPtr.Zero,2,0x80,IntPtr.Zero)) {
+            using(var handle=CreateFileW(NativePath.ForWin32(path+":Zone.Identifier"),0x40000000,0,IntPtr.Zero,2,0x80,IntPtr.Zero)) {
                 if(handle.IsInvalid)throw new IOException("Zone information unavailable");
                 using(var stream=new FileStream(handle,FileAccess.Write)){
                     byte[] data=Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
@@ -114,7 +124,7 @@ namespace Tripper {
             }finally{File.Delete(file);}
         }
         internal static bool InternetMarked(string file){
-            using(var handle=CreateFileW(file+":Zone.Identifier",0x80000000,1,IntPtr.Zero,3,0x80,IntPtr.Zero)){
+            using(var handle=CreateFileW(NativePath.ForWin32(file+":Zone.Identifier"),0x80000000,1,IntPtr.Zero,3,0x80,IntPtr.Zero)){
                 if(handle.IsInvalid)return false;
                 using(var stream=new FileStream(handle,FileAccess.Read))
                 using(var reader=new StreamReader(stream,Encoding.ASCII))

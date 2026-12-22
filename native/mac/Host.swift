@@ -12,6 +12,7 @@ final class Host {
     private var dest:String
     private var locations=[String:URL]()
     private var tasks=[String:Transfer]()
+    private var reportTask:URLSessionDataTask?
     private var managerRelease:ManagerUpdate?
     private(set) var confirming=false
     private(set) var installing=false
@@ -85,7 +86,7 @@ final class Host {
             if slot=="download"{self.onDownloadClosed?()}
         }
     }
-    func stop(){cancellingUpdate=true;for task in tasks.values{task.cancel()}}
+    func stop(){cancellingUpdate=true;reportTask?.cancel();for task in tasks.values{task.cancel()}}
     func handle(_ msg:Payload){
         guard !closing && !installing && !confirming else{return}
         let cmd=msg["cmd"] as? String ?? ""
@@ -126,6 +127,14 @@ final class Host {
                 }catch{emit("error",["error":"folder"])}
             }else{emit("error",["error":"gone"])}
         case "checkManager":checkManager()
+        case "report":
+            guard !testing,reportTask==nil,!fetchingUpdate,let request=Report.request(msg) else{
+                emit("report",["id":id,"ok":false]);return
+            }
+            reportTask=Report().submit(request){ [weak self] ok in
+                self?.reportTask=nil
+                self?.emit("report",["id":id,"ok":ok])
+            }
         case "applyManager":applyManager()
         case "cancelManager":
             if fetchingUpdate{cancellingUpdate=true;tasks["download"]?.cancel()}
@@ -182,7 +191,7 @@ private extension Host {
         tasks["manager"]=job;job.start()
     }
     func applyManager(){
-        guard !testing,!hasDownload,tasks["manager"]==nil,
+        guard !testing,!hasDownload,reportTask==nil,tasks["manager"]==nil,
               let release=managerRelease,release.available,Bundle.main.bundleIdentifier==ManagerUpdate.identifier
         else{emit("managerDone",["error":"busy"]);return}
         let ko = !prefs.contains("\"language\":\"en\"")

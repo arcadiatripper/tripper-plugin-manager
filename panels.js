@@ -238,10 +238,13 @@ function releaseSettings(body){
 function about(body){
   const about=box('tripper plugin manager',body)
   about.append(el('p','value','v'+TPM.version+'  ·  '+(host?[systems[env.os],env.system,env.arch].join(' '):t('브라우저 미리보기','Browser preview'))))
-  if(host)about.append(button(t('매니저 업데이트','Manager update'),()=>settings('updates'),'link'))
+  const report=button(t('버그 제보','Report a bug'),()=>openReport(true),'link')
+  report.id='aboutReport'
+  about.append(flex(host&&button(t('매니저 업데이트','Manager update'),()=>settings('updates'),'link'),report))
   about.append(hint(t('오픈소스 악기와 이펙트를 찾고 설치한 버전을 관리합니다. 파일을 받더라도 자동으로 실행하거나 교체하지 않습니다.','Discover open-source instruments and effects, and track installed versions. Downloads are never run or installed automatically.')))
   const privacy=box(t('개인정보와 네트워크','Privacy and network'),body)
   privacy.append(hint(t('폴더 경로, 설치 정보, 즐겨찾기와 기록은 기기에서만 처리합니다. 업데이트를 확인할 때는 Open Audio Stack과 GitHub에 공개 자료만 요청합니다. 별도의 계정이나 이용 추적이 없습니다.','Paths, inventory, favorites and history stay on this device. Checks request only public data from Open Audio Stack and GitHub. No account or analytics.')))
+  privacy.append(hint(t('버그 제보는 동의 후 전송을 누를 때만 Google 설문지로 보냅니다. 이메일과 표시된 환경 정보는 선택 사항입니다.','Reports go to Google Forms after you agree and press Send report. Email and the displayed system details are optional.')))
   const credits=box(t('출처 및 라이선스','Sources and licenses'),body)
   credits.append(flex(external('Open Audio Stack','https://github.com/open-audio-stack/open-audio-stack-registry'),external('LINE Seed','https://seed.line.me/')))
   credits.append(hint(t('목록 데이터는 CC0, LINE Seed KR 글꼴은 SIL OFL 1.1로 제공됩니다. 개별 플러그인의 배포 조건은 제작자 페이지에서 확인해 주세요. 목록의 아이콘은 제품 유형을 나타냅니다.','Registry data is CC0. LINE Seed KR is licensed under SIL OFL 1.1. Each plugin has its own terms. List icons represent categories.')))

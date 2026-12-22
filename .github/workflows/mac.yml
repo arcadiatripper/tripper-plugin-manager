@@ -51,7 +51,7 @@ jobs:
           ditto -x -k "release/$base.zip" build/extracted
           target="build/extracted/$base/$app"
           codesign --verify --deep --strict --verbose=2 "$target"
-          lipo -verify_arch arm64 x86_64 "$target/Contents/MacOS/Manager"
+          lipo "$target/Contents/MacOS/Manager" -verify_arch arm64 x86_64
           "$target/Contents/MacOS/Manager" --test
           shasum -a 256 "release/$base.zip"
       - uses: actions/upload-artifact@v4

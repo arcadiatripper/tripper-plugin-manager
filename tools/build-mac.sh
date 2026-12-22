@@ -13,7 +13,7 @@ for architecture in arm64 x86_64; do
     -target "$architecture-apple-macosx12.3" native/mac/*.swift -o "$work/Manager-$architecture"
 done
 lipo -create "$work/Manager-arm64" "$work/Manager-x86_64" -output "$app/Contents/MacOS/Manager"
-cp index.html app.js panels.js transfers.js boot.js core.js style.css native/mac/Tripper.icns "$resources/"
+cp index.html app.js panels.js transfers.js report.js boot.js core.js style.css native/mac/Tripper.icns "$resources/"
 cp assets/*.woff2 assets/*.svg assets/OFL.txt assets/catalog.js assets/catalog-ko.js "$resources/assets/"
 if [ -f docs/NOTICES.md ]; then cp docs/NOTICES.md "$resources/"; fi
 cat > "$app/Contents/Info.plist" <<'PLIST'

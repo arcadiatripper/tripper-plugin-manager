@@ -71,7 +71,7 @@ namespace Tripper {
         CancellationTokenSource download;
         ManagerUpdate managerRelease;
         string managerEnvelope;
-        bool fetchingManager,installingManager,checkingManager;
+        bool fetchingManager,installingManager,checkingManager,reporting;
         Inventory inventory=new Inventory();
         bool scanning,pending,closing,started,allowQuit;
         internal int ExitCode=0;
@@ -137,7 +137,7 @@ namespace Tripper {
         async void Open(object sender,EventArgs eventArgs){
             try{
                 string ui=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ui");
-                foreach(string page in new[]{"index.html","app.js","core.js","boot.js","panels.js","transfers.js","style.css","assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.svg"}){
+                foreach(string page in new[]{"index.html","app.js","core.js","boot.js","panels.js","transfers.js","report.js","style.css","assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.svg"}){
                     if(!File.Exists(Path.Combine(ui,page)))throw new FileNotFoundException();
                 }
                 var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(dataDir,"WebView"));
@@ -180,6 +180,11 @@ namespace Tripper {
                             if(groups.tripper.length!==1||groups.tripper[0].id!==TPM.ids.grain||(!bundled.grain&&!grainListed()&&feedIDs.includes('grain')))return false
                             if(groups.tripper[0].installs.some(x=>TPM.identity(x)!==TPM.ids.grain))return false
                             if(!groupsByID.get(TPM.ids.surge)?.descriptionKo)return false
+                            $('report').click()
+                            if(!$('reportSend')?.disabled||$('reportConsent').checked)return false
+                            closePanel();settings('about');$('aboutReport').click()
+                            if(!$('report-issue')?.required||$('reportConsent').checked)return false
+                            closePanel()
                             settings('updates')
                             if(!$('managerSection') || !$('managerAction') || env.managerVersion!==TPM.version)return false
                             go('mine');settings('paths')
@@ -363,7 +368,7 @@ namespace Tripper {
         }
         async Task ApplyManager(){
             var release=managerRelease;
-            if(testing || download!=null || checkingManager || release==null || !release.Available){
+            if(testing || download!=null || reporting || checkingManager || release==null || !release.Available){
                 Emit("managerDone",new{error="busy"});return;
             }
             ManagerInstall plan=null;
@@ -414,6 +419,17 @@ namespace Tripper {
                 Emit("notice",new{id,result.error,result.text,result.bytes,result.hash});
             }finally{feeds.Remove(id);}
         }
+        async Task SendReport(Map msg,string id){
+            if(testing || reporting || fetchingManager){Emit("report",new{id,ok=false});return;}
+            reporting=true;
+            bool ok=false;
+            try{
+                using(var form=Report.Form(msg.TryGetValue("consent",out var consent) && true.Equals(consent),
+                    Value(msg,"issue"),Value(msg,"expected"),Value(msg,"repeat"),Value(msg,"system"),Value(msg,"email"))){
+                    ok=await Report.Submit(client,form,shuttingDown.Token);
+                }
+            }finally{reporting=false;Emit("report",new{id,ok});}
+        }
         void Export(string text){
             if(testing || text.Length>10000000)return;
             using(var dialog=new SaveFileDialog()){
@@ -451,6 +467,7 @@ namespace Tripper {
                     case "checkManager":await CheckManager();break;
                     case "applyManager":await ApplyManager();break;
                     case "cancelManager":if(fetchingManager)download?.Cancel();break;
+                    case "report":await SendReport(msg,id);break;
                     case "feed":await Feed(id);break;
                     case "notice":await Notice(id,Value(msg,"version"));break;
                     case "download":await StartDownload(msg,id);break;

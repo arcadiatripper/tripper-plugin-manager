@@ -50,7 +50,7 @@ $Code = Get-ChildItem -Path 'native/windows/*.cs' -File | Select-Object -ExpandP
 if ($LASTEXITCODE -ne 0) { throw 'C# compilation failed.' }
 Copy-Item -Path 'native/windows/tripper plugin manager.exe.config',"$WebView/runtimes/win-x64/native/WebView2Loader.dll" -Destination $Stage
 Copy-Item -Path "$WebView/LICENSE.txt","$WebView/NOTICE.txt",'docs/NOTICES.md' -Destination "$Stage/notices"
-Copy-Item -Path 'index.html','app.js','core.js','boot.js','panels.js','transfers.js','style.css' -Destination "$Stage/ui"
+Copy-Item -Path 'index.html','app.js','core.js','boot.js','panels.js','transfers.js','report.js','style.css' -Destination "$Stage/ui"
 Copy-Item -Path 'assets/*.woff2','assets/*.svg','assets/OFL.txt','assets/catalog.js','assets/catalog-ko.js' -Destination "$Stage/ui/assets"
 if (Test-Path $Output) { Move-Item -LiteralPath $Output -Destination "$Stage.previous" }
 Move-Item -LiteralPath $Stage -Destination $Output

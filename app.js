@@ -80,6 +80,7 @@ const byteText=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB
 const dateText=(ms,time=true)=>ms?new Date(ms).toLocaleString(t('ko-KR','en-GB'),{month:'short',day:'numeric',...(time?{hour:'2-digit',minute:'2-digit',hour12:false}:{})}):bundled.date.replaceAll('-','.')
 const versionText=v=>v?(/^\d/.test(v)?'v':'')+v:t('확인 불가','Unknown')
 const paths={
+ report:'M5 3h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM12 7v3m0 3h.01',
  all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  mine:'M3 4h18v13H3zM8 21h8m-4-4v4',
  updates:'M21 10a9 9 0 0 0-15-5L3 8m0-5v5h5M3 14a9 9 0 0 0 15 5l3-3m0 5v-5h-5',
@@ -152,6 +153,7 @@ function applyPrefs(){
     if(paths[key]&&!$(key).firstChild)$(key).append(icon(key))
   }
   $('about').textContent='tripper  /  '+TPM.version
+  $('report').replaceChildren(icon('report'),t('버그 제보','Report a bug'))
   $('navigation').setAttribute('aria-label',t('라이브러리 탐색','Library navigation'))
 }
 function rebuild(){

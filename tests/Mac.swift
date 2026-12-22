@@ -25,6 +25,19 @@ import CryptoKit
         expect(ManagerUpdate.verified(previous,key:publicKey,checking:true)?.available==false,"prior signed announcement")
         expect(ManagerUpdate.verified(previous,key:publicKey)==nil,"no downgrade")
         expect(ManagerUpdate.verified(previous,checking:true)==nil,"check requires the correct signer")
+        var report:Payload=["issue":"A&B + 한글","expected":"","repeat":"no","system":"","email":""]
+        expect(Report.request(report)==nil,"no implicit consent")
+        report["consent"]=true
+        let req=Report.request(report)
+        let encoded=String(decoding:req?.httpBody ?? Data(),as:UTF8.self)
+        expect(req?.httpMethod=="POST" && req?.url==Report.endpoint && req?.url?.query==nil,"fixed endpoint")
+        expect(encoded.contains("A%26B%20%2B") && encoded.contains("entry.314466843=") &&
+               !encoded.contains("1883770094") && !encoded.contains("1689777247"),"form encoding and optional fields")
+        report["repeat"]="unknown"
+        expect(Report.request(report)==nil,"unknown choice")
+        let http=HTTPURLResponse(url:Report.endpoint,statusCode:200,httpVersion:nil,headerFields:nil)
+        expect(Report.received(http,data:Data(Report.receipt.utf8)),"explicit receipt")
+        expect(!Report.received(http,data:Data(("<form action='retry'>"+Report.receipt).utf8)),"no false receipt")
         for bad in try fixture("reject.txt").components(separatedBy:"\n"){
             expect(ManagerUpdate.verified(bad,key:publicKey)==nil,"invalid manager manifest")
         }

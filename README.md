@@ -2,7 +2,7 @@
 
 설치한 플러그인의 버전을 확인하고 원하는 파일을 받는 한국어·영어 데스크톱 앱입니다. flipper 0.9.0 Beta를 받을 수 있습니다. **설정 → 업데이트 → 매니저 업데이트**에서 매니저 자체를 업데이트할 수 있습니다. 플러그인 설치와 교체는 직접 진행해 주세요.
 
-[다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1) · [시작하기 · Getting started](docs/START.md) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
+[다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1) · [시작하기 · Getting started](docs/START.md) · [버그 제보 · Report a bug](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
 
 **Windows 0.2.0 연결 오류**가 있으면 기존 앱을 종료하고 [0.2.1 Windows ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) 전체를 새 폴더에 풀어 실행하세요. 기존 설정과 즐겨찾기는 유지됩니다. 0.2.1부터는 Windows가 지원하는 보안 연결 방식을 사용합니다.
 
@@ -11,6 +11,10 @@ Browse instruments and effects, compare versions and download files. To update t
 [홈페이지](https://arcadiatripper.com/ko/updater/) · [Website](https://arcadiatripper.com/en/updater/)
 
 If Windows 0.2.0 cannot connect, quit it and extract the [Windows 0.2.1 ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) into a fresh folder. Your settings and favorites carry over. The new Windows build uses the operating system's TLS defaults.
+
+앱 오른쪽 아래 또는 **설정 → 정보 → 버그 제보**에서 문제를 알려 주세요. 이메일과 환경 정보는 선택 사항입니다.
+
+Choose **Report a bug** in the lower-right corner or under **Settings → About**. Email and system details are optional.
 
 ## Platforms
 

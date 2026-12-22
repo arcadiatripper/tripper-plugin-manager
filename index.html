@@ -13,6 +13,7 @@
 <script defer src="app.js"></script>
 <script defer src="panels.js"></script>
 <script defer src="transfers.js"></script>
+<script defer src="report.js"></script>
 <script defer src="boot.js"></script>
 </head>
 <body>
@@ -51,7 +52,7 @@
 <div id="hint" hidden></div>
 <section class="list" id="rows"></section>
 <div class="pages" hidden><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
-<footer><span id="credit"></span><button id="about"></button></footer>
+<footer><span id="credit"></span><div class="flex"><button id="about"></button><button id="report" aria-haspopup="dialog"></button></div></footer>
 </main>
 </div>
 <dialog id="modal" aria-labelledby="modalTitle">
