@@ -6,6 +6,10 @@ on:
         type: string
         description: Check the published ZIP instead of building a new archive
         default: ''
+      intel:
+        type: boolean
+        description: Run the Universal app on a standard Intel Mac instead of Apple Silicon
+        default: false
   push:
     branches: ['release/*']
     paths:
@@ -27,8 +31,8 @@ permissions:
 jobs:
   mac:
     if: github.event.repository.private == false && !inputs.package_sha256
-    runs-on: macos-15
-    timeout-minutes: 15
+    runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -70,8 +74,8 @@ jobs:
 
   published:
     if: github.event.repository.private == false && inputs.package_sha256 != ''
-    runs-on: macos-15
-    timeout-minutes: 15
+    runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
