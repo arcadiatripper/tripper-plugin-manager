@@ -76,7 +76,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Check the public archive, both architectures, WebKit and a live transfer
+          fetch-depth: 0
+      - name: Check the public archive, both architectures and WebKit
+        id: archive
         env:
           EXPECTED: ${{ inputs.package_sha256 }}
         run: |
@@ -95,6 +97,13 @@ jobs:
           app="$base/tripper plugin manager.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           lipo "$app/Contents/MacOS/Manager" -verify_arch arm64 x86_64
-          "$app/Contents/MacOS/Manager" --test --live
-          cd ../..
-          sh tests/mac.sh --live
+          "$app/Contents/MacOS/Manager" --test
+          echo "MANAGER_BINARY=build/published/$app/Contents/MacOS/Manager" >> "$GITHUB_ENV"
+      - name: Download, exchange and restore both published apps with the 0.2.0 updater
+        run: sh tests/published-mac.sh
+      - name: Verify the live flipper download and quarantine
+        if: "!cancelled() && steps.archive.outcome == 'success'"
+        run: sh tests/mac.sh --live
+      - name: Check the live catalog and manager feed in the published app
+        if: "!cancelled() && steps.archive.outcome == 'success'"
+        run: '"$MANAGER_BINARY" --test --live'
