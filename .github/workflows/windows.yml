@@ -119,6 +119,12 @@ jobs:
       - name: Download and scan the pinned packages, then process offline audio
         shell: pwsh
         run: python -I -u tests/audio/run.py
+      - name: Check module identities, installed versions, suites and update eligibility
+        run: |
+          node tests/audio/index.cjs build/audio/results.json
+          if ($LASTEXITCODE -ne 0) { throw 'Unexpected module fingerprints.' }
+          node tests/audio/matching.cjs build/audio/results.json
+        shell: pwsh
       - name: Retain only the small compatibility report
         if: always()
         uses: actions/upload-artifact@v4

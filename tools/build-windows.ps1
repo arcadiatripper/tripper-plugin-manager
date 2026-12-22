@@ -67,7 +67,7 @@ if ($UpdateTest) {
     if ($LASTEXITCODE -ne 0) { throw 'Update fixture build failed.' }
     & dotnet run --project tests/TransferChecks.csproj -c Release
     if ($LASTEXITCODE -ne 0) { throw 'Update verification tests failed.' }
-    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$Trial/DesktopPaths.exe" @AssemblyRefs native/windows/Inventory.cs native/windows/Transfer.cs native/windows/ManagerUpdate.cs native/windows/ManagerInstall.cs tests/DesktopPaths.cs
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$Trial/DesktopPaths.exe" @AssemblyRefs native/windows/Inventory.cs native/windows/KnownModules.cs native/windows/Transfer.cs native/windows/ManagerUpdate.cs native/windows/ManagerInstall.cs tests/DesktopPaths.cs
     if ($LASTEXITCODE -ne 0) { throw 'Desktop path test build failed.' }
     & "$Trial/DesktopPaths.exe"
     if ($LASTEXITCODE -ne 0) { throw 'Desktop path checks failed.' }

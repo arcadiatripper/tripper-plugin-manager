@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="Windows.cs" />
     <Compile Include="../native/windows/Inventory.cs" />
+    <Compile Include="../native/windows/KnownModules.cs" />
     <Compile Include="../native/windows/Transfer.cs" />
     <Compile Include="../native/windows/Report.cs" />
     <Compile Include="../native/windows/ManagerUpdate.cs" />

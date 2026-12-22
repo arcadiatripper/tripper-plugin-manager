@@ -2,12 +2,45 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace Tripper {
     // Read VERSIONINFO resources without loading a plugin in the host process.
-    internal sealed class Inventory {
+    internal sealed partial class Inventory {
+        // Some official CLAP/VST3 modules have no VERSIONINFO. Others retain the prior
+        // build's version. Only a byte match can supply the release version in that case.
+        internal sealed class Module {
+            internal readonly string Name,Hash,Product,Release;
+            internal readonly long Length;
+            internal Module(string name,long length,string hash,string product,string release){
+                Name=name;Length=length;Hash=hash;Product=product;Release=release;
+            }
+            internal bool Matches(string file){
+                if(!string.Equals(Path.GetFileName(file),Name,StringComparison.OrdinalIgnoreCase))return false;
+                var info=new FileInfo(file);
+                if(!info.Exists || info.Length!=Length || (info.Attributes&(FileAttributes.ReparsePoint|FileAttributes.Offline))!=0)return false;
+                using(var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,65536,FileOptions.SequentialScan))
+                using(var sha=SHA256.Create()){
+                    return input.Length==Length && BitConverter.ToString(sha.ComputeHash(input)).Replace("-","").Equals(Hash,StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+        private static readonly Dictionary<string,Module> ModuleByName;
+        static Inventory(){
+            ModuleByName=KnownModules.ToDictionary(x=>x.Name,StringComparer.OrdinalIgnoreCase);
+        }
+        // Bound extra disk reads even if a custom folder holds a large collection of copies.
+        private long remaining=512L*1024*1024;
+        private Module Identify(string file){
+            if(!ModuleByName.TryGetValue(Path.GetFileName(file),out var item) || item.Length>remaining)return null;
+            try{
+                if(new FileInfo(file).Length!=item.Length)return null;
+                remaining-=item.Length;
+                return item.Matches(file)?item:null;
+            }catch(Exception e) when(IsReadError(e) || e is CryptographicException){return null;}
+        }
         internal readonly List<object> Items = new List<object>();
         internal readonly Dictionary<string, string> Locations = new Dictionary<string, string>();
         internal readonly List<string> Warnings = new List<string>();
@@ -80,6 +113,8 @@ namespace Tripper {
         internal static string VersionText(string value) {
             if(string.IsNullOrWhiteSpace(value))return "";
             var cleaned=value.Trim().Replace(", ", ".").Replace(",",".");
+            if(cleaned.Length<=52 && Regex.IsMatch(cleaned,"^\"?[0-9]{1,8}(\\.[0-9]{1,8}){1,3}\"?$"))
+                cleaned=cleaned.Trim('"');
             return cleaned.Length>50?cleaned.Substring(0,50):cleaned;
         }
         private static bool LooksLikeVst2(string file) {
@@ -115,8 +150,10 @@ namespace Tripper {
             } catch(Exception e) when(IsReadError(e)) {Warn(Path.GetDirectoryName(entry));}
             string token=Guid.NewGuid().ToString("N");
             Locations[token]=entry;
+            var match=Identify(file);
             Items.Add(new {name,format=ext==".vst3"?"VST3":ext==".clap"?"CLAP":"VST",version,
-                author=company,bundle="",token,location,path=entry});
+                author=company,bundle="",token,location,path=entry,
+                packageId=match?.Product,packageVersion=match?.Release});
         }
     }
 }

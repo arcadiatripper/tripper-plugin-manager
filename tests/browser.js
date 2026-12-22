@@ -277,6 +277,16 @@ try{
  receive('download',{id:activeJob.id,error:'hash'})
  check(queue[0].state==='failed'&&prefs.history.length===1,'checksum failure')
  check(groups.updates.length===2,'download is not an install')
+ if(windowsFixture){
+   const original=installed,stars=prefs.stars
+   const named={name:'RipplerX',author:'Tilr',format:'VST3',version:'1.5.18',bundle:'',token:'fixture',path:'C:\\QA\\RipplerX.vst3',
+     packageId:'tiagolr/ripplerx',packageVersion:'1.5.19'}
+   installed=[...installed,named];prefs.stars=[...stars,TPM.keyOf(named)]
+   rebuild();detail(named.packageId)
+   check(modalText('배포본 일치')&&modalText('파일 표기 v1.5.18')&&modalText('v1.5.19'),'package and module versions')
+   check(groups.stars.some(p=>p.id===named.packageId)&&!groups.updates.some(p=>p.id===named.packageId),'favorite follows verified match without false update')
+   click('close');installed=original;prefs.stars=stars;rebuild();activity()
+ }
  check(modalText('설치 미확인'),'recheck before marking installed')
  receive('inventory',{items:inventoryFixture.map(i=>i.name==='Surge XT'?{...i,version:feeds.surge.version}:i),warnings:[]})
  check(modalText('설치 확인 · CLAP'),'installed after re-scan')

@@ -59,7 +59,7 @@ function inScope(p){
   if(scope==='tracked')return comparable(p)
   if(scope==='candidates')return !!p.candidate&&p.candidate!==TPM.ids.grain&&!p.legacy
   if(scope==='untracked')return !!p.local
-  if(scope==='conflicts')return p.installs.length>TPM.unique(p.installs.map(i=>i.format)).length||TPM.unique(p.installs.map(i=>i.version)).length>1
+  if(scope==='conflicts')return TPM.duplicateInstalls(p)||TPM.unique(p.installs.map(i=>i.version)).length>1
   if(scope==='downloadable')return selectedFiles(p).length>0
   return scope==='installed'?p.installs.length>0:!p.installs.length
 }
@@ -161,9 +161,13 @@ function rebuild(){
   groupsByID=new Map(products.map(p=>[p.id,p]))
   regroup()
 }
+function starKeys(p){
+  return [p.id,...p.installs.filter(i=>i.matchedPackage).map(TPM.keyOf).filter(k=>!groupsByID.has(k))]
+}
+const starred=p=>starKeys(p).some(k=>prefs.stars.includes(k))
 function regroup(){
   const all=products.filter(p=>!p.local),mine=products.filter(p=>p.installs.length),discover=all.filter(p=>!isGrain(p)||p.registered)
-  groups={all,mine,discover,stars:products.filter(p=>prefs.stars.includes(p.id)),tripper:all.filter(isGrain),
+  groups={all,mine,discover,stars:products.filter(starred),tripper:all.filter(isGrain),
     updates:mine.filter(p=>p.state==='update'&&!isIgnored(p)),ignored:mine.filter(isIgnored)}
   for(const k of categories)groups[k]=discover.filter(p=>p.type===k)
 }
@@ -230,9 +234,10 @@ function statusOf(p){
   return labels[p.state]||versionText(p.version)
 }
 function starButton(p){
-  const on=prefs.stars.includes(p.id)
+  const on=starred(p)
   const b=iconButton('stars',p.name+' · '+(on?t('즐겨찾기 해제','Remove from favorites'):t('즐겨찾기 추가','Add to favorites')),()=>{
-    prefs.stars=on?prefs.stars.filter(k=>k!==p.id):[...prefs.stars,p.id]
+    const keys=starKeys(p)
+    prefs.stars=on?prefs.stars.filter(k=>!keys.includes(k)):[...prefs.stars,p.id]
     save();regroup();render()
     if(activePanel==='detail')detail(p.id,true)
     const scope=activePanel==='detail'?$('content'):$('rows')

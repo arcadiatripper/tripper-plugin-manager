@@ -126,7 +126,7 @@ for p in packages:
         for item in scan["items"]:
             if item["format"] not in ("VST3","CLAP"):
                 continue
-            module = {k:item[k] for k in ["name", "format", "author", "version"]}
+            module = {k:item.get(k) for k in ["name", "format", "author", "version","packageId","packageVersion"]}
             row["modules"].append(module)
             file = Path(item["path"]).resolve(strict=True)
             if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap"):

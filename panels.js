@@ -370,10 +370,13 @@ function detail(id,same=false){
 function installations(body,p){
   const section=box(t('이 기기에 설치됨','Installed on this device'),body)
   const versions=TPM.unique(p.installs.map(i=>i.version))
-  const dup=p.installs.length>TPM.unique(p.installs.map(i=>i.format)).length
+  const dup=TPM.duplicateInstalls(p)
   if(dup||versions.length>1)section.append(el('p','warning-text',dup?t('같은 형식의 설치본이 여러 위치에 있습니다.','Duplicate installations in the same format.'):t('형식별로 설치 버전이 다릅니다.','Versions differ between formats.')))
+  if(p.installs.some(i=>i.matchedPackage))section.append(hint(t('파일 크기와 SHA-256이 배포본과 일치하면 배포 버전으로 비교합니다.','Modules matching a release by size and SHA-256 are compared using its release version.')))
+  const suite=TPM.unique(p.installs.map(i=>TPM.clean(i.name))).length>1
   for(const entry of p.installs){
     const entryLine=el('div','install')
+    if(suite)entryLine.append(el('b','',entry.name))
     const row=flex(el('span','tag',entry.format),el('b','',versionText(entry.version)))
     const comparison=TPM.compareInstallation(entry,p,env)
     if(p.version&&comparison!==null)row.append(el('span',comparison===0?'muted positive':comparison===-1?'muted':'warning-text',
@@ -381,9 +384,15 @@ function installations(body,p){
     else if(p.version)row.append(hint(t('비교 불가','Not comparable')))
     const control=iconButton('folder',t('폴더에서 보기','Reveal in folder'),()=>send('reveal',{id:entry.token}))
     row.append(control)
-    entryLine.append(row,el('p','path',entry.path));section.append(entryLine)
+    entryLine.append(row)
+    if(entry.matchedPackage){
+      const file=entry.fileVersion&&TPM.cmp(entry.fileVersion,entry.version)!==0?
+        t(' · 파일 표기 ',' · File version ')+versionText(entry.fileVersion):''
+      entryLine.append(hint(t('배포본 일치','Release match')+file))
+    }
+    entryLine.append(el('p','path',entry.path));section.append(entryLine)
   }
-  const linked=TPM.unique(p.installs.map(TPM.keyOf)).filter(key=>prefs.links[key]===p.id)
+  const linked=TPM.unique(p.installs.filter(i=>!i.matchedPackage).map(TPM.keyOf)).filter(key=>prefs.links[key]===p.id)
   for(const key of linked){
     const item=p.installs.find(i=>TPM.keyOf(i)===key)
     section.append(button(item.name+t(' 연결 해제',' · Unlink'),()=>{

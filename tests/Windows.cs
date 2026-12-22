@@ -102,6 +102,17 @@ class PortableTests {
                   deepInventory.Warnings.Count==0,"long Windows inventory path and duplicate roots");
         }
         Check(Inventory.VersionText(" 1, 2, 3, 4 ")=="1.2.3.4","Windows version normalization");
+        Check(Inventory.VersionText("1.3.0.0\"")=="1.3.0.0","WetReverb metadata");
+        Check(Inventory.VersionText("1.3.0-preview")=="1.3.0-preview","keep version suffixes");
+        var fingerprint=new Inventory.Module("Other.clap",new FileInfo(exe).Length,
+            ManagerInstall.Digest(exe),"example/fixture","1.0.0");
+        string targetModule=Path.Combine(vendor,"Other.clap");
+        Check(fingerprint.Matches(targetModule),"exact installed binary matches");
+        Check(!fingerprint.Matches(Path.Combine(vendor,"Single.vst3")),"same bytes under another module name");
+        using(var data=File.Open(targetModule,FileMode.Open,FileAccess.ReadWrite)){
+            int first=data.ReadByte();data.Position=0;data.WriteByte((byte)(first^1));
+        }
+        Check(!fingerprint.Matches(targetModule),"same name and size with changed bytes stays unrecognized");
         foreach(string invalid in new[]{"CON.exe","../a.zip","a%2Fpath.exe","bad%3Afoo.msi",".hidden.exe","CON .exe","setup.dmg","a.exe?b=2","a.exe#frag","LPT1.msi","bad.bat","path.exe%00"}){
             Check(Sources.FileName(new Uri(Root+invalid))==null,"reject "+invalid);
         }

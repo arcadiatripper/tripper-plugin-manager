@@ -10,7 +10,7 @@ $Runtime = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319'
 $Refs = foreach ($Name in @('mscorlib','System','System.Core','System.Net.Http','System.Runtime.Serialization','System.Web.Extensions','System.Xml')) {
     "/r:$Runtime/$Name.dll"
 }
-$Files = @('native/windows/ManagerUpdate.cs','native/windows/Transfer.cs','native/windows/Inventory.cs','tests/audio/Client.cs')
+$Files = @('native/windows/ManagerUpdate.cs','native/windows/Transfer.cs','native/windows/Inventory.cs','native/windows/KnownModules.cs','tests/audio/Client.cs')
 $Exe = Join-Path $PWD 'build/audio/client.exe'
 & dotnet $Compiler /nologo /noconfig /nostdlib /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$Exe" @Refs @Files
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the Windows audio test client.' }

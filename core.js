@@ -224,6 +224,16 @@ const TPM = (() => {
     if(!p.version||!p.official&&!p.verified)return null
     return compatible(p,env,item.format).some(f=>!unstable(f)||p.beta&&betaFiles.includes(f))?cmp(item.version,p.version):null
   }
+  function duplicateInstalls(p){
+    // Suites can ship several distinct modules in each format, e.g. Surge XT + Effects.
+    const seen=new Set()
+    for(const item of p.installs){
+      const key=item.format+'|'+normalized(item.name)
+      if(seen.has(key))return true
+      seen.add(key)
+    }
+    return false
+  }
   function state(p,env){
     if(!p.installs?.length)return p.pending?'pending':'available'
     if(!p.version||cmp(p.version,p.version)===null||(!p.official&&!p.verified))return 'untracked'
@@ -288,8 +298,16 @@ const TPM = (() => {
       const key=keyOf(item)
       const legacy=normalized(item.name)==='flippergrain'&&((item.bundle||'').toLowerCase()==='com.tripper.flippergrain'||(!item.bundle&&['tripper','arcadiatripper'].includes(normalized(item.author))))
       const forced=legacy||links[key]===ids.grain?null:links[key]
-      const ref=registry.get(identity(item)||forced)
-      if(ref){ref.installs.push(item);continue}
+      // The Windows scanner supplies a package identity only for a known, byte-matched
+      // module. Preserve explicit links and never infer a release from the filename.
+      const proven=env.os==='win'&&!legacy&&!item.bundle&&['VST3','CLAP'].includes(item.format)&&
+        cmp(item.packageVersion,item.packageVersion)===0?registry.get(item.packageId):null
+      const ref=registry.get(identity(item)||forced)||proven
+      if(ref){
+        const usePackage=proven===ref&&(ref.verified||ref.official)&&cmp(item.version,item.packageVersion)!==1
+        ref.installs.push(usePackage?{...item,matchedPackage:true,fileVersion:item.version,version:item.packageVersion}:item)
+        continue
+      }
       if(!local.has(key))local.set(key,{id:key,local:true,legacy,name:item.name,author:legacy?'tripper':item.author||'',type:'local',candidate:legacy?null:candidates.get(normalized(item.name)),tags:[],os:[env.os],files:[],installs:[]})
       const p=local.get(key)
       if(!p.author&&item.author)p.author=item.author
@@ -324,6 +342,6 @@ const TPM = (() => {
     }
     return '\uFEFF'+data.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n'
   }
-  return {csv,revision,summary,version,ids,repos,oas,cmp,githubFile,link,unstable,downloadOK,registry,release,checkedGrain,grainListing,resolve,compatible,hasFormat,compareInstallation,packagesFor,state,identity,keyOf,catalogWithLocal,searchWords,unique,clean}
+  return {csv,revision,summary,version,ids,repos,oas,cmp,githubFile,link,unstable,downloadOK,registry,release,checkedGrain,grainListing,resolve,compatible,hasFormat,compareInstallation,duplicateInstalls,packagesFor,state,identity,keyOf,catalogWithLocal,searchWords,unique,clean}
 })()
 if(typeof module!=='undefined') module.exports=TPM
