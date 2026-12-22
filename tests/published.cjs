@@ -23,3 +23,20 @@ execFileSync(windows?'curl.exe':'curl',['-fsSL','--retry','3',url,'-o',path.join
 const expected=fs.readFileSync(path.join(root,'tools','releases',version+'.sha256'),'utf8')
 fs.writeFileSync(path.join(dir,'payload.txt'),payload(dir,expected))
 console.log('PASS both published ZIPs match the tested release')
+if(!windows){
+  // Exercise the same fallback paths as the UI when GitHub release metadata is throttled.
+  const T=require('../core.js'),assert=require('node:assert/strict')
+  const resources=path.join(dir,archives[0].slice(0,-4),'tripper plugin manager.app','Contents','Resources')
+  assert.deepEqual(fs.readFileSync(path.join(resources,'core.js')),fs.readFileSync(path.join(root,'core.js')))
+  const catalog=fs.readFileSync(path.join(resources,'assets','catalog.js'),'utf8')
+  const b=JSON.parse(catalog.trim().replace(/^const bundled=/,'').replace(/;$/,''))
+  const env={os:'mac',arch:'arm64',system:'15.0'}
+  const products=T.catalogWithLocal(b.oas,b,[],{},env)
+  const fallback=['dexed','surge'].map(id=>{
+    const file=T.packagesFor(products.find(p=>p.id===T.ids[id]),env)[0]
+    assert(T.downloadOK(file,env.os,env.arch))
+    assert(file.size>0&&file.size<500000000)
+    return file
+  })
+  fs.writeFileSync(path.join(dir,'fallback.json'),JSON.stringify(fallback))
+}

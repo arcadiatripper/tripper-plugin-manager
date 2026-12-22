@@ -122,6 +122,19 @@ try{
  check(messages.length===requestCount+1&&messages.at(-1).id==='surge'&&checks.surge.busy,'single retry')
  fakeEvent('feed',{id:'surge',error:'timeout'})
  check(!checking&&checks.surge.error==='timeout'&&checks.oas.error==='schema','independent sources')
+ const releasesBeforeLimit=['dexed','surge'].map(id=>feeds[id])
+ const limitedFiles=()=>['dexed','surge'].map(id=>selectedFiles(groupsByID.get(TPM.ids[id]))[0])
+ const priorFiles=limitedFiles()
+ for(const id of ['dexed','surge']){
+   checkNow(false,id)
+   fakeEvent('feed',{id,error:'rate'})
+ }
+ check(!checking&&modalText('요청 한도')&&modalText('재시도')&&!manager.checkError,'provider limit is distinct from manager failure')
+ check(feeds.dexed===releasesBeforeLimit[0]&&feeds.surge===releasesBeforeLimit[1],'rate limit preserves existing releases')
+ check(limitedFiles().every((f,i)=>f?.url&&f.url===priorFiles[i].url&&f.hash===priorFiles[i].hash&&f.size===priorFiles[i].size),'verified package details survive throttling')
+ review([groupsByID.get(TPM.ids.dexed),groupsByID.get(TPM.ids.surge)])
+ check(!$('startDownload').disabled&&priorFiles.every(f=>modalText(TPM.githubFile(f.url)))&&!activeJob,'both downloads still available, no automatic start')
+ click('close');settings('updates')
  checks={}
  if(!bundled.grain&&!TPM.grainListing(bundled.oas)){
    check(!$('setting-watchGrain').checked,'before-public disabled by default')

@@ -101,9 +101,18 @@ jobs:
           echo "MANAGER_BINARY=build/published/$app/Contents/MacOS/Manager" >> "$GITHUB_ENV"
       - name: Download, exchange and restore both published apps with the 0.2.0 updater
         run: sh tests/published-mac.sh
-      - name: Verify the live flipper download and quarantine
+      - name: Verify flipper, Dexed and Surge XT downloads from the bundled catalog
         if: "!cancelled() && steps.archive.outcome == 'success'"
-        run: sh tests/mac.sh --live
+        run: sh tests/mac.sh --published
       - name: Check the live catalog and manager feed in the published app
+        id: catalog
         if: "!cancelled() && steps.archive.outcome == 'success'"
         run: '"$MANAGER_BINARY" --test --live'
+      - name: Record the public GitHub API quota if the live catalog fails
+        if: failure() && steps.catalog.outcome == 'failure'
+        run: |
+          curl -fsSL --max-time 15 https://api.github.com/rate_limit -o build/published/rate.json
+          node -e '
+            const {limit,remaining,reset}=require("./build/published/rate.json").resources.core
+            console.log("Unauthenticated GitHub API quota",remaining,"of",limit,"resets",new Date(reset*1000).toISOString())
+          '

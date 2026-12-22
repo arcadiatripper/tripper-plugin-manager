@@ -37,6 +37,8 @@ gh workflow run mac.yml --ref main -f package_sha256="$(awk '/macOS-universal.zi
 
 The exchange steps compile the updater from the commit that announced 0.2.0 and check both public ZIPs in temporary directories. After signing, look for **PASS production notice for 0.2.1** on both platforms. Before signing or while a cache still serves 0.2.0, the log explicitly says **using test-only notice**. That path uses a temporary key and also verifies that the production key rejects the test notice. A passing trial alone does not confirm delivery of the real announcement. The app launch prompts on personal devices still need separate interactive checks.
 
+The Mac published-package job also downloads flipper, Dexed and Surge XT (about 487 MB total) to temporary storage. It verifies each file without opening it. The last step still requires an online catalog refresh. If a shared runner hits a GitHub API limit, check the quota diagnostic and wait for the reset before retrying that check. The transfer and rollback results are logged separately.
+
 ## Packaging and testing
 
 Run `./tools/build-windows.ps1 -Test -UpdateTest` followed by `./tools/package-windows.ps1 -Destination release` in PowerShell 7. This produces the flat list of ZIP entries expected by the previous Windows updater. The Mac manager workflow builds and checks a Universal ZIP. Pin the verified final SHA256SUMS.txt in `tools/releases/VERSION.sha256` before announcing a release. Run each platform workflow with its `package_sha256` input to exercise the actual published archives. Use `node tests/announcement.cjs` for local checks that do not publish anything.
