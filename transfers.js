@@ -25,6 +25,7 @@ function errorMessage(code){
     dns:['서버 주소를 찾을 수 없습니다. 네트워크와 DNS 설정을 확인해 주세요.','Could not resolve the server address. Check your connection and DNS settings.'],
     transfer:['전송을 마치지 못했습니다. 앱을 다시 열고 재시도해 주세요.','Transfer failed. Reopen the app and try again.'],
     rate:['요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.','Rate limit reached. Try again later.'],
+    http403:['서버가 요청을 거부했습니다(403). 배포처에서 파일의 공개 상태를 확인해 주세요.','Access denied (403). Check whether the publisher still provides public access.'],
     noticeHash:['정식판 공지의 크기 또는 SHA-256이 일치하지 않습니다.','Release notice size or SHA-256 mismatch.'],
     hash:['SHA-256이 일치하지 않아 파일을 폐기했습니다.','SHA-256 mismatch. File discarded.'],
     size:['파일 크기가 예상과 다릅니다.','File size differs from the expected size.'],
@@ -45,7 +46,7 @@ function errorMessage(code){
     recovery:['기존 앱을 복원하지 못했습니다. 열린 폴더에 보관한 사본을 확인해 주세요.','Could not restore the previous app. Check the copy in the folder that opened.'],
     busy:['다른 작업이 진행 중입니다.','Another task is running.']
   }
-  if(/^http\d+$/.test(code))return t('서버 응답 오류 · ','Server response · ')+code.slice(4)
+  if(!errors[code]&&/^http\d+$/.test(code))return t('서버 응답 오류 · ','Server response · ')+code.slice(4)
   return t(...(errors[code]||errors.schema))
 }
 function reviewUpdates(){review(currentResults.filter(p=>p.state==='update'&&!isIgnored(p)),true)}

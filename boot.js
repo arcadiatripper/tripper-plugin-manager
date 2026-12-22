@@ -3,6 +3,24 @@ const feedIDs=Object.keys(feedNames)
 const cacheKey=id=>(env.test?'tpm-qa-source-':'tpm-source-v2-')+id
 const CACHE_FLOOR=Date.parse(bundled.date+'T00:00:00+09:00')
 let awaitingNotice=null,newGrain=false
+// Only the GitHub releases API shares this quota. The index, manager announcement,
+// release assets and file downloads use separate endpoints.
+let githubRetryAt=0
+const githubFeed=id=>['dexed','surge','grain'].includes(id)
+function activeLimit(ms){
+  const now=Date.now()
+  return Number.isSafeInteger(ms)&&ms>now&&ms<=now+86400000
+}
+function requestable(id){
+  if(!githubFeed(id)||!activeLimit(githubRetryAt))return true
+  checks[id]={at:checks[id]?.at||0,error:'rate',retryAt:githubRetryAt}
+  return false
+}
+function sourceError(c){
+  if(c?.error!=='rate'||!activeLimit(c.retryAt))return errorMessage(c.error)
+  const when=new Date(c.retryAt).toLocaleString(t('ko-KR','en-GB'),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
+  return t('GitHub 요청 한도에 도달했습니다. '+when+' 이후 다시 확인해 주세요.','GitHub rate limit reached. Check again after '+when+'.')
+}
 const grainListed=()=>!!TPM.grainListing(feeds.oas)
 function syncGrainSource(){
   const on=!!(feeds.grain||prefs.watchGrain||grainListed())
@@ -45,6 +63,8 @@ function readSource(id,raw){
   return candidate
 }
 function readCache(){
+  const savedLimit=Number(stored(cacheKey('github-retry')))
+  githubRetryAt=activeLimit(savedLimit)?savedLimit:0
   // Re-open a verified public feed even if this binary predates its first release.
   for(const id of ['oas','dexed','surge','grain']){
     const cached=parse(stored(cacheKey(id)))
@@ -107,18 +127,24 @@ function onManagerDone({error}){
 }
 function checkNow(rescan=true,target=''){
   if(!host||checking||target&&!feedIDs.includes(target))return
-  const requests=target?[target]:[...feedIDs]
+  const requests=(target?[target]:[...feedIDs]).filter(requestable)
   if(!target)checkManager()
   if(rescan&&!scanning)send('scan')
-  checking=true
+  checking=requests.length>0
   for(const id of requests)checks[id]={at:checks[id]?.at||0,busy:true}
   render()
   if(activePanel==='settings'&&panelPage==='updates')settings('updates',true)
   if(activePanel==='detail'&&detailID===TPM.ids.grain)detail(TPM.ids.grain,true)
+  if(!checking&&target)notify(sourceError(checks[target]))
   for(const id of requests)send('feed',{id})
 }
-function onFeed({id,text,error}){
+function onFeed({id,text,error,retryAt}){
   if(!feedIDs.includes(id)||!checks[id]?.busy||id==='grain'&&awaitingNotice)return
+  if(error==='rate'&&githubFeed(id)&&activeLimit(retryAt)){
+    githubRetryAt=Math.max(activeLimit(githubRetryAt)?githubRetryAt:0,retryAt)
+    store(cacheKey('github-retry'),String(githubRetryAt))
+    checks[id].retryAt=githubRetryAt
+  }
   if(id==='grain'&&error==='http404'&&!feeds.grain&&prefs.watchGrain&&!grainListed()){
     finishSource(id,null,null,true)
     return
@@ -163,7 +189,7 @@ function finishSource(id,raw,error,waiting=false){
       if(!store(cacheKey(id),JSON.stringify({at:c.at,raw:compact})))c.error='cache'
     }catch(e){c.error=e.message==='rollback'?'rollback':e.message==='notice-hash'?'noticeHash':'schema'}
   }
-  if(id==='oas'&&syncGrainSource()){
+  if(id==='oas'&&syncGrainSource()&&requestable('grain')){
     checks.grain={at:0,busy:true}
     send('feed',{id:'grain'})
   }
@@ -178,6 +204,8 @@ function finishSource(id,raw,error,waiting=false){
     newGrain=false
     notify(t('flipper 첫 정식판이 공개됐습니다. ','The first stable flipper release is available. ')+versionText(feeds.grain.version))
   }
+  else if(errors&&feedIDs.every(k=>!checks[k]?.error||checks[k].error==='rate'))
+    notify(t('요청 한도로 일부 확인을 보류했습니다. 저장된 목록은 사용할 수 있습니다.','Some checks are rate limited. You can still use the saved catalog.'))
   else if(errors)notify(t('일부 배포 정보를 확인하지 못했습니다. 설정에서 다시 확인해 주세요.','Some sources failed. See Settings for details.'))
   else if(id==='grain'&&waiting)notify(t('아직 공개된 정식판이 없습니다.','No stable release yet.'))
   else if(!activePanel||activePanel==='settings')notify(t('배포 정보를 확인했습니다.','Release information checked.'))

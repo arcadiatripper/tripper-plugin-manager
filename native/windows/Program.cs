@@ -409,7 +409,7 @@ namespace Tripper {
             if((testing && !live) || !Sources.Feeds.TryGetValue(id,out string source)||!feeds.Add(id))return;
             try{
                 var result=await new Transfer(client).Fetch(new Uri(source),id=="oas"?12582912:1048576,null,null,null,shuttingDown.Token);
-                Emit("feed",new{id,result.error,result.text});
+                Emit("feed",new{id,result.error,result.text,result.retryAt});
             }finally{feeds.Remove(id);}
         }
         async Task Notice(string id,string version){

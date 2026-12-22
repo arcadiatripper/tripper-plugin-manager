@@ -69,6 +69,7 @@ final class Transfer:NSObject,URLSessionDataDelegate,@unchecked Sendable {
     private var temp:URL?
     private var output:FileHandle?
     private var reason:String?
+    private var retryAt:Int64?
     private var last=Date.distantPast
     private var task:URLSessionDataTask?
     init(source:URL,limit:Int64,expected:String?=nil,directory:URL?=nil,
@@ -101,9 +102,24 @@ final class Transfer:NSObject,URLSessionDataDelegate,@unchecked Sendable {
     }
     func urlSession(_ session:URLSession,dataTask:URLSessionDataTask,didReceive response:URLResponse,
                     completionHandler:@escaping(URLSession.ResponseDisposition)->Void){
-        let status=(response as? HTTPURLResponse)?.statusCode ?? 0
+        let http=response as? HTTPURLResponse
+        let status=http?.statusCode ?? 0
         guard status==200 else{
-            reason=reason ?? ([403,429].contains(status) ? "rate":"http\(status)")
+            if reason==nil,let http=http,[403,429].contains(status){
+                let empty=http.value(forHTTPHeaderField:"X-RateLimit-Remaining")=="0"
+                let now=Int64(Date().timeIntervalSince1970*1000)
+                var until:Int64=0
+                if let seconds=Int64(http.value(forHTTPHeaderField:"Retry-After") ?? ""),seconds>0,seconds<=86400{
+                    until=now+seconds*1000
+                }
+                if empty,let reset=Int64(http.value(forHTTPHeaderField:"X-RateLimit-Reset") ?? ""),reset>now/1000,reset<=now/1000+86400{
+                    until=max(until,reset*1000)
+                }
+                if status==429 || empty || until>0{
+                    reason="rate";retryAt=until>now ? until:now+60000
+                }
+            }
+            reason=reason ?? "http\(status)"
             completionHandler(.cancel);return
         }
         if response.expectedContentLength>limit {reason="size";completionHandler(.cancel);return}
@@ -133,7 +149,11 @@ final class Transfer:NSObject,URLSessionDataDelegate,@unchecked Sendable {
     func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?){
         defer{ if let file=temp{try? FileManager.default.removeItem(at:file)} }
         do{try output?.close()}catch{reason="write"}
-        if let code=reason {complete(["error":code]);return}
+        if let code=reason {
+            var failure:Payload=["error":code]
+            if let retryAt=retryAt{failure["retryAt"]=retryAt}
+            complete(failure);return
+        }
         if let e=error as? URLError{
             complete(["error":e.code == .cancelled ? "cancelled":e.code == .timedOut ? "timeout":"offline"]);return
         }

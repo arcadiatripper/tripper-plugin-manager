@@ -75,6 +75,7 @@ namespace Tripper {
         public string text;
         public string hash;
         public long bytes;
+        public long retryAt;
     }
     internal sealed class Transfer {
         readonly HttpClient client;
@@ -147,6 +148,25 @@ namespace Tripper {
             throw new IOException("No available name");
         }
         static TransferResult Fail(string error){return new TransferResult{error=error};}
+        static string Header(HttpResponseMessage response,string name){
+            if(response.Headers.TryGetValues(name,out var values))
+                foreach(string value in values)return value.Trim();
+            return null;
+        }
+        static TransferResult HttpFailure(HttpResponseMessage response){
+            int status=(int)response.StatusCode;
+            if(status!=403 && status!=429)return Fail("http"+status);
+            bool empty=Header(response,"X-RateLimit-Remaining")=="0";
+            long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            long until=0;
+            if(long.TryParse(Header(response,"Retry-After"),out var seconds) && seconds>0 && seconds<=86400)
+                until=now+seconds*1000;
+            if(empty && long.TryParse(Header(response,"X-RateLimit-Reset"),out var reset)
+                    && reset>now/1000 && reset<=now/1000+86400)
+                until=Math.Max(until,reset*1000);
+            if(status==403 && !empty && until==0)return Fail("http403");
+            return new TransferResult{error="rate",retryAt=until>now?until:now+60000};
+        }
         internal async Task<TransferResult> Fetch(Uri url,long limit,string hash,string directory,Action<long> progress,CancellationToken user) {
             bool asset=hash!=null;
             bool notice=!asset && limit==16384 && Sources.IsNotice(url);
@@ -174,7 +194,7 @@ namespace Tripper {
                                         if(!Sources.Https(next) || !(asset||notice?Sources.Hosts.Contains(next.Host):next.Host==url.Host))return Fail("redirect");
                                         target=next;continue;
                                     }
-                                    if(status!=200)return Fail(status==403||status==429?"rate":"http"+status);
+                                    if(status!=200)return HttpFailure(response);
                                     if(response.Content.Headers.ContentLength>limit)return Fail("size");
                                     if(asset){
                                         writing=true;

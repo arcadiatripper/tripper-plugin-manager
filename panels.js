@@ -217,7 +217,7 @@ function releaseSettings(body){
     const c=checks[id]||{}
     const text=c.at?dateText(c.at):t('기본 목록 · ','Bundled · ')+dateText()
     const status=el('span','value'+(c.error?' warning-text':''),c.busy?t('확인 중…','Checking…'):text)
-    const extra=c.error?errorMessage(c.error):id==='oas'?feeds.oas.length+t('개 항목',' entries'):
+    const extra=c.error?sourceError(c):id==='oas'?feeds.oas.length+t('개 항목',' entries'):
       id==='grain'&&!feeds.grain?t('첫 정식판 대기 중','Awaiting the first stable release'):versionText(feeds[id].version)
     const retry=button(t('재시도','Retry'),()=>checkNow(false,id),'link')
     retry.disabled=checking
@@ -299,7 +299,7 @@ function detail(id,same=false){
     if(!p.beta)release.append(hint([p.official?'GitHub Releases':'Open Audio Stack',p.date,t('확인 ','Checked ')+dateText(checks[releaseID]?.at)].filter(Boolean).join('  ·  ')))
     if(!p.official&&!p.verified)release.append(el('p','warning-text',t('공개 목록의 검증이 끝나지 않아 버전 비교와 파일 받기를 보류했습니다.','Pending registry verification. Version checks and downloads are unavailable.')))
     const note=checks[releaseID]?.error
-    if(note)release.append(el('p','warning-text',t('최근 확인에 실패해 저장된 정보를 표시합니다.','The last check failed. Showing saved data.')))
+    if(note)release.append(el('p','warning-text',(note==='rate'?sourceError(checks[releaseID])+' ':'')+t('최근 확인에 실패해 저장된 정보를 표시합니다.','The last check failed. Showing saved data.')))
     if(p.notes||p.notice){
       const details=el('details','notes')
       const important=p.notice?.important&&p.state==='update'
@@ -358,7 +358,7 @@ function detail(id,same=false){
       firstReleaseControl(status)
       const c=checks.grain||{}
       if(c.busy)status.append(hint(t('공개 여부를 확인하고 있습니다.','Checking for a public release…')))
-      else if(c.error)status.append(el('p','warning-text',errorMessage(c.error)))
+      else if(c.error)status.append(el('p','warning-text',sourceError(c)))
       else if(c.waiting)status.append(hint(t('아직 공개된 정식판이 없습니다.','No stable release yet.')+'  ·  '+dateText(c.at)))
       else if(grainListed())status.append(hint(t('공개 목록에 등록됐습니다. GitHub에서 정식판을 확인해 주세요.','Listed in the catalog. Check GitHub for the official release.')))
       if(feedIDs.includes('grain')){

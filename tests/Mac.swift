@@ -80,10 +80,10 @@ import CryptoKit
         let expected=SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
         let session=URLSession(configuration:.ephemeral)
         let task=session.dataTask(with:source)
-        func mock(request:URL=source,limit:Int64=Int64(bytes.count),hash:String?=expected,code:Int=200,stop:Bool=false)->Payload{
+        func mock(request:URL=source,limit:Int64=Int64(bytes.count),hash:String?=expected,code:Int=200,stop:Bool=false,headers:[String:String]=[:])->Payload{
             var result=Payload()
             let job=Transfer(source:request,limit:limit,expected:hash,directory:hash==nil ? nil:root){result=$0}
-            let response=HTTPURLResponse(url:source,statusCode:code,httpVersion:"HTTP/1.1",headerFields:nil)!
+            let response=HTTPURLResponse(url:source,statusCode:code,httpVersion:"HTTP/1.1",headerFields:headers)!
             var allowed=false
             job.urlSession(session,dataTask:task,didReceive:response){allowed=$0 == .allow}
             if allowed{
@@ -97,6 +97,14 @@ import CryptoKit
         expect(mock(limit:1)["error"] as? String=="size","size overflow")
         expect(mock(limit:100)["error"] as? String=="size","truncation")
         expect(mock(code:429)["error"] as? String=="rate","rate limit")
+        let now=Int64(Date().timeIntervalSince1970*1000)
+        expect(mock(code:403)["error"] as? String=="http403","ordinary access refusal")
+        expect((mock(code:403,headers:["retry-after":"125"])["retryAt"] as? Int64 ?? 0)>=now+125000,"secondary retry delay")
+        let reset=now/1000+300
+        let limited=mock(code:403,headers:["X-RateLimit-Remaining":"0","X-RateLimit-Reset":String(reset),"Retry-After":"90"])
+        expect(limited["retryAt"] as? Int64==reset*1000,"primary reset")
+        let badDelay=mock(code:429,headers:["X-RateLimit-Remaining":"0","X-RateLimit-Reset":String(Int64.max),"Retry-After":"300000"])
+        expect((badDelay["retryAt"] as? Int64 ?? 0)<now+120000,"oversized delay ignored")
         expect(mock(stop:true)["error"] as? String=="cancelled","cancel")
         expect(mock(hash:nil)["text"] as? String==String(decoding:bytes,as:UTF8.self),"feed bytes")
         let note=mock(request:notice,limit:16384,hash:nil)

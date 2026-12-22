@@ -133,6 +133,25 @@ try{
  check(!checking&&modalText('요청 한도')&&modalText('재시도')&&!manager.checkError,'provider limit is distinct from manager failure')
  check(feeds.dexed===releasesBeforeLimit[0]&&feeds.surge===releasesBeforeLimit[1],'rate limit preserves existing releases')
  check(limitedFiles().every((f,i)=>f?.url&&f.url===priorFiles[i].url&&f.hash===priorFiles[i].hash&&f.size===priorFiles[i].size),'verified package details survive throttling')
+ const until=Date.now()+125000
+ checkNow(false,'dexed')
+ fakeEvent('feed',{id:'dexed',error:'rate',retryAt:until})
+ check(!checking&&modalText('GitHub 요청 한도')&&modalText('이후 다시 확인'),'localized retry date')
+ const atLimit=messages.length
+ checkNow(false,'surge')
+ check(!checking&&messages.length===atLimit&&checks.surge.retryAt===until,'shared quota respected on manual retry')
+ checkNow(false)
+ check(checking&&messages.slice(atLimit).filter(m=>m.cmd==='feed').length===1&&checks.oas.busy&&manager.busy,'registry and manager still available')
+ fakeEvent('feed',{id:'oas',error:'http403'})
+ fakeEvent('manager',{version:'0.2.1',size:1234567,available:false})
+ check(!checking&&modalText('403')&&!manager.checkError,'access error differs from rate limit')
+ check(!activeLimit(Date.now()-1)&&!activeLimit(Date.now()+86460000)&&!activeLimit('123'),'ignore invalid deadlines')
+ githubRetryAt=Date.now()-1
+ checkNow(false,'surge')
+ check(checking&&messages.at(-1).id==='surge','recheck after reset')
+ fakeEvent('feed',{id:'surge',error:'timeout'})
+ try{localStorage.removeItem(cacheKey('github-retry'))}catch{}
+ githubRetryAt=0
  review([groupsByID.get(TPM.ids.dexed),groupsByID.get(TPM.ids.surge)])
  check(!$('startDownload').disabled&&priorFiles.every(f=>modalText(TPM.githubFile(f.url)))&&!activeJob,'both downloads still available, no automatic start')
  click('close');settings('updates')

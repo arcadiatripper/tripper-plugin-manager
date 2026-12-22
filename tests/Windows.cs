@@ -25,6 +25,7 @@ class PortableTests {
     class Handler:HttpMessageHandler{
         public string redirect=null;
         public int status=200;
+        public string after,remaining,reset;
         public int requests=0;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token){
             requests++;
@@ -35,6 +36,9 @@ class PortableTests {
                 return Task.FromResult(moved);
             }
             var response=new HttpResponseMessage((HttpStatusCode)status){Content=new ByteArrayContent(bytes)};
+            if(after!=null)response.Headers.TryAddWithoutValidation("Retry-After",after);
+            if(remaining!=null)response.Headers.TryAddWithoutValidation("X-RateLimit-Remaining",remaining);
+            if(reset!=null)response.Headers.TryAddWithoutValidation("X-RateLimit-Reset",reset);
             return Task.FromResult(response);
         }
     }
@@ -151,7 +155,18 @@ class PortableTests {
             Check((await Fetch(null,bytes.Length+3)).error=="size","truncated");
             Check(marked==0,"unverified not published");
             fake.status=429;
-            Check((await Fetch()).error=="rate","rate");
+            long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var limited=await Fetch();
+            Check(limited.error=="rate" && limited.retryAt>=now+60000,"rate fallback");
+            fake.status=403;
+            Check((await Fetch()).error=="http403","forbidden without rate evidence");
+            fake.after="125";
+            Check((await Fetch()).retryAt>=now+125000,"secondary retry delay");
+            fake.remaining="0";fake.reset=(now/1000+300).ToString();
+            Check((await Fetch()).retryAt==long.Parse(fake.reset)*1000,"primary reset time");
+            fake.reset=long.MaxValue.ToString();fake.after="300000";
+            Check((await Fetch()).retryAt<now+120000,"bound oversized reset values");
+            fake.after=fake.remaining=fake.reset=null;
             fake.status=200;
             fake.redirect="https://unrelated.example/installer";
             Check((await Fetch()).error=="redirect","redirect");
