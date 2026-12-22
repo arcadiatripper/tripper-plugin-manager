@@ -228,8 +228,8 @@ function activity(same=false){
         t('ZIP은 먼저 압축을 풀고 설치 프로그램이나 설명서가 있는지 확인하세요. 직접 복사하는 방식이면 .vst3 폴더 전체 또는 .clap 파일을 형식에 맞는 폴더에 넣어 주세요.','Extract the ZIP and look for a setup program or instructions. For manual installs, copy the complete .vst3 bundle or .clap file into the matching folder.')),
       hint(t('앱에서 버전을 다시 확인한 뒤 DAW의 플러그인 목록도 갱신해 주세요.','Check the version here, then refresh the plugin list in your DAW.')))
     if(env.os==='win'){
-      const paths=env.standard.filter(path=>/\\(VST3|CLAP)$/i.test(path))
-      if(paths.length)help.append(hint(t('이 기기의 VST3 · CLAP 기본 검색 경로','Standard VST3 and CLAP folders on this PC')),...paths.map(path=>el('p','path',path)))
+      help.append(hint(t('구형 VST2는 제작자가 지정한 플러그인 DLL과 필요한 파일을 함께 설치하세요.','For VST2, follow the publisher’s instructions for the plug-in DLL and any required files.')))
+      if(env.standard.length)help.append(hint(t('이 기기의 VST3 · CLAP · VST2 기본 검색 경로','Standard VST3, CLAP and VST2 folders on this PC')),...env.standard.map(path=>el('p','path',path)))
       help.append(button(t('검색 폴더 설정','Configure scan folders'),()=>settings('paths'),'link'))
     }
     done.append(help)

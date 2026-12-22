@@ -27,7 +27,7 @@ function postMock(message){
        folders:['C:\\Example\\Synths'],download:'C:\\Example\\Downloads\\tripper'}:
       {os:'mac',arch:'arm64',system:'15.6.0',standard:['/Library/Audio/Plug-Ins/VST3','/Library/Audio/Plug-Ins/Components'],
        folders:['/Example/Synths'],download:'~/Downloads/tripper'}
-    fakeEvent('ready',{...settings,managerVersion:TPM.version,managerBuild:23,changed:false,prefs:'{}',test:true})
+    fakeEvent('ready',{...settings,managerVersion:TPM.version,managerBuild:24,changed:false,prefs:'{}',test:true})
     fakeEvent('scanning',{})
     fakeEvent('inventory',{items:inventoryFixture,warnings:[]})
     break

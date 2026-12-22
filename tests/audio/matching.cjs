@@ -24,5 +24,7 @@ for(const p of mine){
   }
 }
 assert(inventory.some(m=>!m.version),'include missing file versions')
+assert(inventory.some(m=>m.format==='VST'&&!m.version),'include VST2 without file versions')
+assert(inventory.filter(m=>m.packageId==='michaelwillis/dragonfly-reverb').length===12,'four effects, three formats')
 assert(inventory.some(m=>T.cmp(m.version,m.packageVersion)===-1),'include stale metadata')
 console.log('PASS',inventory.length,'modules in',mine.length,'releases without spurious updates or duplicates')

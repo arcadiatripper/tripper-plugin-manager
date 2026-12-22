@@ -196,6 +196,12 @@ const TPM = (() => {
     return product
   }
   function resolve(p,official){
+    // The 1.3.0 installer contains only OS-251.vst3 on Windows. A later archive
+    // may add VST2, so restrict the catalog correction to the inspected bytes.
+    if(p.id==='utokusa/os-251'){
+      const hash='f60d40af58cf55b2131f4d2fdfe283f1434c01a26722fc55389d4db5f7c1b6d1'
+      p={...p,files:p.files.map(f=>f.os==='win'&&f.hash===hash?{...f,formats:f.formats.filter(x=>x!=='VST')}:f)}
+    }
     if(!official||(p.beta&&![0,1].includes(cmp(official.version,p.version))))return p
     const same=cmp(official.version,p.version)===0
     const files=official.files.map(f=>{
@@ -303,7 +309,7 @@ const TPM = (() => {
       const forced=legacy||links[key]===ids.grain?null:links[key]
       // The Windows scanner supplies a package identity only for a known, byte-matched
       // module. Preserve explicit links and never infer a release from the filename.
-      const proven=env.os==='win'&&!legacy&&!item.bundle&&['VST3','CLAP'].includes(item.format)&&
+      const proven=env.os==='win'&&!legacy&&!item.bundle&&['VST3','CLAP','VST'].includes(item.format)&&
         cmp(item.packageVersion,item.packageVersion)===0?registry.get(item.packageId):null
       const ref=registry.get(identity(item)||forced)||proven
       if(ref){

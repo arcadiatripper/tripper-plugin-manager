@@ -10,7 +10,7 @@ namespace Tripper {
     // The signed record has a fixed field order and contains no executable commands or paths.
     internal sealed class ManagerUpdate {
         internal const string CurrentVersion = "0.2.1";
-        internal const int CurrentBuild = 23;
+        internal const int CurrentBuild = 24;
         internal const string Feed = "https://raw.githubusercontent.com/arcadiatripper/tripper-plugin-manager/main/manager-update.json";
         internal const string PublicKey = "BDYSs2BgVueXgtSQdHUYxNue/uimDUMXLnbue1WU8PlYErzHncb1fchnpNEt51+HgeHgniuOuNuuqh1GFresHz8=";
         internal const string AppName = "tripper plugin manager.exe";

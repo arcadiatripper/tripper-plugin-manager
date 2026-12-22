@@ -6,13 +6,24 @@ const {payload,verify,validateUpdate,archives,testedHashes}=require('../tools/an
 const current=fs.readFileSync(path.join(__dirname,'..','manager-update.json'),'utf8')
 assert(verify(current).startsWith('tripper-manager-v1|'))
 assert.throws(()=>verify(current.replace('tripper-manager-v1','not-a-release')))
-const pins=path.join(__dirname,'..','tools','releases')
-if(fs.existsSync(path.join(pins,'0.2.1-23.sha256'))){
+const root=path.join(__dirname,'..'),pins=path.join(root,'tools','releases')
+const source=name=>fs.readFileSync(path.join(root,name),'utf8')
+const version=require('../core.js').version
+const build=Number(/CurrentBuild = (\d+);/.exec(source('native/windows/ManagerUpdate.cs'))[1])
+assert(source('native/windows/Program.cs').includes('AssemblyFileVersion("'+version+'.'+build+'")'))
+assert.equal(Number(/currentBuild = (\d+)\s*$/.exec(source('native/mac/ManagerUpdate.swift').split('static let feed')[0])[1]),build)
+assert(source('tools/build-mac.sh').includes('<key>CFBundleVersion</key><string>'+build+'</string>'))
+const currentPin=path.join(pins,version+'-'+build+'.sha256')
+if(fs.existsSync(currentPin)){
   const selected=testedHashes().trim()
-  assert.equal(selected,fs.readFileSync(path.join(pins,'0.2.1-23.sha256'),'utf8').trim())
-  const old=fs.readFileSync(path.join(pins,'0.2.1-22.sha256'),'utf8').trim().split(/\r?\n/)
-  for(const line of selected.split(/\r?\n/))assert(!old.includes(line),'build 22 bytes in a build 23 announcement')
-}
+  assert.equal(selected,fs.readFileSync(currentPin,'utf8').trim())
+  for(const previous of fs.readdirSync(pins).filter(f=>f.startsWith(version+'-')&&f.endsWith('.sha256'))){
+    const prior=path.join(pins,previous)
+    if(prior===currentPin)continue
+    const old=fs.readFileSync(prior,'utf8').trim().split(/\r?\n/)
+    for(const line of selected.split(/\r?\n/))assert(!old.includes(line),'old ZIP used for a new build')
+  }
+}else assert.throws(testedHashes,/Missing tested archives/)
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tripper-announce-test-'))
 const sums=path.join(dir,'SHA256SUMS.txt')
 try {
@@ -22,11 +33,11 @@ try {
   fs.writeFileSync(sums,expected)
   archives.forEach((name,i)=>fs.writeFileSync(path.join(dir,name),data[i]))
   const next=payload(dir,expected)
-  assert.equal(next,['tripper-manager-v1','0.2.1','23',5,hashes[0],5,hashes[1]].join('|'))
-  assert(validateUpdate(next.replace('|0.2.1|23|','|0.2.0|21|'),next))
+  assert.equal(next,['tripper-manager-v1',version,build,5,hashes[0],5,hashes[1]].join('|'))
+  assert(validateUpdate(next.replace('|'+version+'|'+build+'|','|0.2.0|21|'),next))
   assert(!validateUpdate(next,next))
-  assert.throws(()=>validateUpdate(next.replace('|23|','|24|'),next))
-  assert.throws(()=>validateUpdate(next.replace('0.2.1|23','0.2.2|21'),next))
+  assert.throws(()=>validateUpdate(next.replace('|'+build+'|','|'+(build+1)+'|'),next))
+  assert.throws(()=>validateUpdate(next.replace(version+'|'+build,'0.2.2|21'),next))
   assert.throws(()=>validateUpdate(next.replace(hashes[0],hashes[1]),next))
   fs.writeFileSync(sums,expected.replace(hashes[1],hashes[0]))
   assert.throws(()=>payload(dir,expected))

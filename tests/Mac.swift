@@ -132,7 +132,7 @@ import CryptoKit
         try fm.createDirectory(at:bin.deletingLastPathComponent(),withIntermediateDirectories:true)
         try fm.copyItem(at:URL(fileURLWithPath:CommandLine.arguments[0]),to:bin)
         let plist=["CFBundleIdentifier":ManagerUpdate.identifier,"CFBundleExecutable":"Manager","CFBundlePackageType":"APPL",
-                   "CFBundleShortVersionString":"0.2.2","CFBundleVersion":"24"]
+                   "CFBundleShortVersionString":"0.2.2","CFBundleVersion":"25"]
         try PropertyListSerialization.data(fromPropertyList:plist,format:.xml,options:0).write(to:new.appendingPathComponent("Contents/Info.plist"))
         func run(_ tool:String,_ arguments:[String])throws{
             let cmd=Process();cmd.executableURL=URL(fileURLWithPath:tool);cmd.arguments=arguments
@@ -146,7 +146,7 @@ import CryptoKit
         defer{plan.cleanup()}
         let archive=try Sources.publish(raw,dir:plan.work,source:release!.source)
         let zip=try Data(contentsOf:archive)
-        let fixtureUpdate=ManagerUpdate(number:"0.2.2",build:24,bytes:Int64(zip.count),hash:SHA256.hash(data:zip).map{String(format:"%02x",$0)}.joined())
+        let fixtureUpdate=ManagerUpdate(number:"0.2.2",build:25,bytes:Int64(zip.count),hash:SHA256.hash(data:zip).map{String(format:"%02x",$0)}.joined())
         do{try plan.prepare(release!);expect(false,"changed ZIP accepted")}
         catch{expect(fm.fileExists(atPath:old.path),"unverified archive leaves original intact")}
         try plan.prepare(fixtureUpdate)

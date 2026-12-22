@@ -9,7 +9,7 @@ using System.Text.RegularExpressions;
 namespace Tripper {
     // Read VERSIONINFO resources without loading a plugin in the host process.
     internal sealed partial class Inventory {
-        // Some official CLAP/VST3 modules have no VERSIONINFO. Others retain the prior
+        // Some official VST2, VST3 and CLAP modules have no VERSIONINFO. Others retain the prior
         // build's version. Only a byte match can supply the release version in that case.
         internal sealed class Module {
             internal readonly string Name,Hash,Product,Release;

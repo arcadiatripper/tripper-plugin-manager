@@ -1,6 +1,6 @@
 # tripper plugin manager 0.2.1
 
-빌드 23 · Build 23
+빌드 24 · Build 24
 
 [홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1)
 
@@ -16,7 +16,7 @@
 
 ## Windows에서 설치 확인하기
 
-1. **다운로드 → 설치와 재스캔 안내**에서 이 PC의 VST3와 CLAP 검색 경로를 확인하세요. ZIP을 풀었을 때 설치 프로그램이 있으면 제작자의 안내를 따르세요. 직접 복사하는 제품은 내부 파일까지 포함한 `.vst3` 폴더 전체나 `.clap` 파일을 해당 형식의 폴더에 넣습니다.
+1. **다운로드 → 설치와 재스캔 안내**에서 이 PC의 VST3와 CLAP 검색 경로를 확인하세요. ZIP을 풀었을 때 설치 프로그램이 있으면 제작자의 안내를 따르세요. 직접 복사하는 제품은 내부 파일까지 포함한 `.vst3` 폴더 전체, `.clap` 파일 또는 VST2 플러그인 `.dll`을 해당 형식의 폴더에 넣습니다.
 2. **설치 후 다시 스캔**을 누르세요. **내 플러그인**에서 제품명이나 모듈 이름을 검색할 수 있습니다. 같은 제품의 악기와 이펙트는 상세 화면에서 구분됩니다.
 3. **배포본 일치**는 확인한 모듈의 이름, 크기와 SHA-256이 알려진 배포본과 같다는 뜻입니다. 이때는 배포 버전으로 비교합니다. 내부 파일 표기가 다르면 두 값을 함께 표시합니다. 스캔할 때 플러그인을 실행하지 않습니다.
 
@@ -67,7 +67,7 @@ After you agree and select **Send report**, the app submits your report through 
 
 ## Check an installation on Windows
 
-1. Open **Downloads → Installation and scanning** to find the VST3 and CLAP folders on this PC. Extract ZIP files first. Follow the publisher's instructions for setup programs. For manual installs, copy the complete `.vst3` bundle or `.clap` file into the folder for that format.
+1. Open **Downloads → Installation and scanning** to find the VST3 and CLAP folders on this PC. Extract ZIP files first. Follow the publisher's instructions for setup programs. For manual installs, copy the complete `.vst3` bundle, `.clap` file or VST2 plug-in `.dll` into the folder for that format.
 2. Choose **Rescan after installation**. Search by product or module name under **My plugins**. Open the details to see the instruments and effects in a suite.
 3. **Release match** means the module's filename, size and SHA-256 match a known release. The manager compares the release version and also shows the internal file version if it differs. Scanning does not run plug-ins.
 

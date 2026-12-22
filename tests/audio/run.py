@@ -23,6 +23,8 @@ helpers = {
                     "79b69b9b1fcd98f42ccd4b245efdf6a03bcfb674ba6af482f5a46891c9ed4d14"),
     "lessmsi": ("activescott/lessmsi/releases/download/v2.12.14/lessmsi-v2.12.14.zip",
                 "450e99a0b081f12385a4543fbb3a59a2410822fee88979a7f59ced2cf52f823e"),
+    "pluginval": ("Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip",
+                  "c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab"),
     "clap-validator": ("free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-windows.zip",
                        "d935c3af0a45c3911ea2e900f4aa5d6709dac82bb485f0c4ce28648ab2cd0c10")
 }
@@ -98,11 +100,20 @@ def process_module(path):
         if not re.search(r"[1-9]\d* passed, 0 failed, \d+ warnings?, 0 skipped", log, re.I):
             raise ValueError("CLAP processing unconfirmed " + clean(log))
         return {"kind": "CLAP", "summary":clean(log).split("└──")[-1].strip()}
+    log = execute([tools["pluginval"], "--strictness-level", "3", "--skip-gui-tests",
+                   "--sample-rates", "44100,48000", "--block-sizes", "64,512",
+                   "--random-seed", "23", "--verbose", "--validate", path], timeout=55)
+    if "audio processing" not in log.lower() or "SUCCESS" not in log:
+        raise ValueError("No successful pluginval audio test " + clean(log))
+    host = {"kind": "pluginval", "audio": True, "warnings": sorted(set(clean(line) for line in log.splitlines()
+                                                                    if "warning:" in line.lower()))[:6]}
+    if path.suffix.lower() == ".dll":
+        return host
     output = execute([sys.executable, "-I", render, module_binary(path)], timeout=40)
     results = [json.loads(line[13:]) for line in output.splitlines() if line.startswith("AUDIO_RESULT ")]
     if len(results) != 1:
         raise ValueError("No VST3 result " + clean(output))
-    return results[0]
+    return dict(results[0], secondHost=host)
 
 
 tools = {name: helper(name) for name in helpers}
@@ -121,16 +132,23 @@ for p in packages:
         row["verified"] = True
         target = dest / "plug-ins"
         extract(asset, target)
+        if key == "os251":
+            dlls = [f for f in target.rglob("*.dll") if f.is_file()]
+            if dlls or len(list(target.rglob("*.vst3"))) != 1:
+                raise ValueError("OS-251 installer contents changed")
+            print("PASS OS-251 Windows 1.3.0 contains VST3 and no VST2 DLL", flush=True)
         scan = json.loads(execute([client, "scan", target]))
         row["warnings"] = scan["warnings"]
         for item in scan["items"]:
-            if item["format"] not in ("VST3","CLAP"):
+            if item["format"] not in ("VST3","CLAP","VST"):
                 continue
             module = {k:item.get(k) for k in ["name", "format", "author", "version","packageId","packageVersion"]}
             row["modules"].append(module)
             file = Path(item["path"]).resolve(strict=True)
-            if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap"):
+            if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap", ".dll"):
                 raise ValueError("wrong module path")
+            if item["format"] not in p["formats"]:
+                raise ValueError("unexpected format in this package")
             module["path"] = file.relative_to(target).as_posix()
             module["directory"] = file.is_dir()
             binary = module_binary(file)
@@ -144,8 +162,8 @@ for p in packages:
                     match = re.search(r'"'+field+r'"\s*:\s*"([^"\n]{1,120})"', text)
                     if match:
                         module["bundle"+field] = match.group(1)
-        if not row["modules"]:
-            raise ValueError("no VST3/CLAP inventory entries")
+        if not row["modules"] or set(p["formats"]).intersection({"VST3","CLAP","VST"}) != {m["format"] for m in row["modules"]}:
+            raise ValueError("scanned and advertised VST2, VST3 or CLAP formats disagree")
         print("STAGED",key,",".join(x["name"] for x in row["modules"]),flush=True)
     except Exception as error:
         row["error"] = clean(error)

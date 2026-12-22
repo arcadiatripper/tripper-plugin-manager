@@ -21,7 +21,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 // The compiler is invoked directly, without MSBuild's generated framework attributes.
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.1.23")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.1.24")]
 
 namespace Tripper {
     internal static class Program {
