@@ -93,8 +93,13 @@ class PortableTests {
             File.Copy(exe,plugin);
             var native=NativePath.ForWin32(plugin);
             Check(plugin.Length>=260 && NativePath.ForWin32(native)==native,"extended Windows path");
+            Check(NativePath.Display(native)==plugin,"normal path for display and Explorer");
             Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(native).FileVersion=="0.2.1.22","version in a long path");
             Check(Transfer.TestMarker(deep),"internet mark in a long path");
+            var deepInventory=new Inventory();
+            deepInventory.Scan(new[]{Path.Combine(dir,"한국어"),deep},new[]{deep});
+            Check(deepInventory.Items.Count==1 && deepInventory.Locations.Values.Single()==plugin &&
+                  deepInventory.Warnings.Count==0,"long Windows inventory path and duplicate roots");
         }
         Check(Inventory.VersionText(" 1, 2, 3, 4 ")=="1.2.3.4","Windows version normalization");
         foreach(string invalid in new[]{"CON.exe","../a.zip","a%2Fpath.exe","bad%3Afoo.msi",".hidden.exe","CON .exe","setup.dmg","a.exe?b=2","a.exe#frag","LPT1.msi","bad.bat","path.exe%00"}){

@@ -2,6 +2,9 @@
 using System;
 using System.IO;
 using System.Threading;
+#if HANDOFF
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+#endif
 [assembly:System.Reflection.AssemblyProduct("tripper plugin manager")]
 [assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
 [assembly:System.Reflection.AssemblyFileVersion("0.2.1.23")]

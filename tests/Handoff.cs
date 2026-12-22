@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Windows.Forms;
 using Tripper;
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 class ManagerTrial {
     [STAThread]

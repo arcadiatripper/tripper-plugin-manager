@@ -274,7 +274,8 @@ namespace Tripper {
         }
         void Reveal(string file,bool folder=false){
             if(testing)return;
-            if(string.IsNullOrWhiteSpace(file) || file.Contains("\"") || (!File.Exists(file)&&!Directory.Exists(file))){
+            if(string.IsNullOrWhiteSpace(file) || file.Contains("\"") ||
+               (!File.Exists(NativePath.ForWin32(file))&&!Directory.Exists(NativePath.ForWin32(file)))){
                 Emit("error",new {error="gone"});return;
             }
             // Explorer receives only paths from the current scan or the selected downloads folder.
@@ -305,10 +306,10 @@ namespace Tripper {
             using(var dialog=new FolderBrowserDialog()){
                 dialog.ShowNewFolderButton=receiving;
                 dialog.Description=receiving?Tr("다운로드 위치","Download folder"):Tr("추가 플러그인 폴더","Additional plugin folder");
-                if(receiving && Directory.Exists(Destination))dialog.SelectedPath=Destination;
+                if(receiving && Directory.Exists(NativePath.ForWin32(Destination)))dialog.SelectedPath=Destination;
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                 var selected=dialog.SelectedPath;
-                if(!ValidFolder(selected) || (File.GetAttributes(selected)&FileAttributes.ReparsePoint)!=0 ||
+                if(!ValidFolder(selected) || (File.GetAttributes(NativePath.ForWin32(selected))&FileAttributes.ReparsePoint)!=0 ||
                     (!receiving && (config.folders.Length>=12 ||
                      config.folders.Concat(Inventory.Standard).Contains(selected,StringComparer.OrdinalIgnoreCase) ||
                      new[]{Inventory.User,Inventory.Programs,Inventory.Common,Environment.GetFolderPath(Environment.SpecialFolder.Windows),
@@ -487,7 +488,7 @@ namespace Tripper {
                         if(download==null){config.download="";EmitPaths();}break;
                     case "showDownload":
                         if(testing)return;
-                        if(id.Length==0){Directory.CreateDirectory(Destination);Reveal(Destination,true);}
+                        if(id.Length==0){Directory.CreateDirectory(NativePath.Extended(Destination));Reveal(Destination,true);}
                         else if(Sources.SafeName(id))Reveal(Path.Combine(Destination,id));
                         else Emit("error",new{error="gone"});
                         break;

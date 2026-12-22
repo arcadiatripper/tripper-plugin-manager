@@ -14,10 +14,10 @@ namespace Tripper {
         internal const string Prefix="tripper-update-";
         internal readonly string Home,Work;
         internal string Helper { get {return Path.Combine(Work,"Update.exe");} }
-        internal string Manifest { get {return Path.Combine(Work,"manager-update.json");} }
+        internal string Manifest { get {return NativePath.ForWin32(Path.Combine(Work,"manager-update.json"));} }
         internal string Original { get {return Path.Combine(Home,ManagerUpdate.AppName);} }
-        internal string Previous { get {return Path.Combine(Work,"previous");} }
-        internal string Pending { get {return Path.Combine(Work,"pending");} }
+        internal string Previous { get {return NativePath.Extended(Path.Combine(Work,"previous"));} }
+        internal string Pending { get {return NativePath.Extended(Path.Combine(Work,"pending"));} }
         internal string Id { get {return Path.GetFileName(Work);} }
         internal ManagerInstall(string home,string work){
             Home=Path.GetFullPath(home).TrimEnd(Path.DirectorySeparatorChar);
@@ -27,6 +27,8 @@ namespace Tripper {
         }
         internal static ManagerInstall Create(string home){
             var stage=new ManagerInstall(home,Path.Combine(home,Prefix+Guid.NewGuid().ToString("N")));
+            // Windows ShellExecute still needs a normal working directory and helper path.
+            if(Path.DirectorySeparatorChar=='\\' && stage.Helper.Length>=260)throw new PathTooLongException();
             Require(!Directory.Exists(stage.Work));
             Directory.CreateDirectory(stage.Work);
             Regular(stage.Work);
@@ -45,7 +47,7 @@ namespace Tripper {
                 foreach(var part in new[]{Pending,Previous}){
                     if(Directory.Exists(part)){Regular(part);Directory.Delete(part,true);}
                 }
-                foreach(var path in Directory.GetFiles(Work,"tripper-plugin-manager-*-Windows-x64.zip"))File.Delete(path);
+                foreach(var path in Directory.GetFiles(NativePath.Extended(Work),"tripper-plugin-manager-*-Windows-x64.zip"))File.Delete(path);
                 File.Delete(Manifest);
             }catch(IOException){}catch(UnauthorizedAccessException){}
         }
@@ -60,6 +62,7 @@ namespace Tripper {
                 Regex.IsMatch(name,@"\A(?:ui/(?:assets/)?[A-Za-z0-9_-]+\.(?:css|js|svg|woff2|txt)|notices/(?:LICENSE\.txt|NOTICE\.txt|NOTICES\.md))\z");
         }
         static string Target(string dir,string name){
+            dir=NativePath.Extended(dir);
             Regular(dir);
             var parts=name.Split('/');
             for(int i=0;i<parts.Length-1;i++){
@@ -76,7 +79,7 @@ namespace Tripper {
         internal void Prepare(ManagerUpdate release,Action<string> mark){
             Require(release!=null && release.Available);
             Regular(Work);
-            var path=Path.Combine(Work,release.Folder+".zip");
+            var path=NativePath.ForWin32(Path.Combine(Work,release.Folder+".zip"));
             Regular(path);
             using(var file=File.OpenRead(path)){
                 Require(file.Length==release.Bytes && Digest(file)==release.Hash);
@@ -111,8 +114,16 @@ namespace Tripper {
             }
             Require(required.All(contents.ContainsKey));
             var next=Path.Combine(Pending,ManagerUpdate.AppName);
-            var id=AssemblyName.GetAssemblyName(next);
-            var info=FileVersionInfo.GetVersionInfo(NativePath.ForWin32(next));
+            var normal=NativePath.Display(next);
+            // The desktop CLR's assembly-name reader rejects extended paths. For
+            // deeply staged packages inspect the verified image as metadata only.
+#if NET8_0_OR_GREATER
+            var id=AssemblyName.GetAssemblyName(normal);
+#else
+            var id=normal.Length<260?AssemblyName.GetAssemblyName(normal):
+                Assembly.ReflectionOnlyLoad(File.ReadAllBytes(next)).GetName();
+#endif
+            var info=FileVersionInfo.GetVersionInfo(next);
             Require(id.Name=="tripper plugin manager" && id.Version.ToString(3)==release.Number &&
                 info.FileVersion==release.Number+"."+release.Build && info.ProductName=="tripper plugin manager");
         }
@@ -145,7 +156,7 @@ namespace Tripper {
                         if(File.Exists(backup))File.Move(backup,target);
                     }catch{restored=false;}
                 }
-                if(!restored)throw new IOException("Recovery folder: "+Previous);
+                if(!restored)throw new IOException("Recovery folder: "+NativePath.Display(Previous));
                 throw;
             }
         }

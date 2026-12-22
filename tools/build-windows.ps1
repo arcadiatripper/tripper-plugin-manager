@@ -67,6 +67,10 @@ if ($UpdateTest) {
     if ($LASTEXITCODE -ne 0) { throw 'Update fixture build failed.' }
     & dotnet run --project tests/TransferChecks.csproj -c Release
     if ($LASTEXITCODE -ne 0) { throw 'Update verification tests failed.' }
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$Trial/DesktopPaths.exe" @AssemblyRefs native/windows/Inventory.cs native/windows/Transfer.cs native/windows/ManagerUpdate.cs native/windows/ManagerInstall.cs tests/DesktopPaths.cs
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop path test build failed.' }
+    & "$Trial/DesktopPaths.exe"
+    if ($LASTEXITCODE -ne 0) { throw 'Desktop path checks failed.' }
     $Public = (Get-Content -Raw -LiteralPath "$Trial/trial.txt").Trim()
     if ($Public -cnotmatch '^[A-Za-z0-9+/]{87}=$') { throw 'Bad fixture key.' }
     $Pinned = (Get-Content -Raw -LiteralPath 'tools/update-public.txt').Trim()
@@ -80,7 +84,10 @@ if ($UpdateTest) {
     $Parent = Start-Process -FilePath "$Harness/tripper plugin manager.exe" -WindowStyle Hidden -PassThru
     if (!$Parent.WaitForExit(90000)) { throw 'Update handoff timed out.' }
     $Parent.Refresh()
-    if ($Parent.ExitCode -ne 0) { throw "Failed to transfer control $($Parent.ExitCode)" }
+    if ($Parent.ExitCode -ne 0) {
+        if (Test-Path "$Harness/handoff.log") { Get-Content "$Harness/handoff.log" }
+        throw "Failed to transfer control $($Parent.ExitCode)"
+    }
     $Declined = $false
     for ($n=0; $n -lt 300; $n++) {
         if ((Test-Path "$Harness/reopened.txt") -and !(Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { break }

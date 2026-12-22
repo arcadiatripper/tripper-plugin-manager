@@ -27,13 +27,16 @@ namespace Tripper {
             var required = new HashSet<string>(custom, StringComparer.OrdinalIgnoreCase);
             foreach(string root in roots) {
                 if(limited) break;
-                if(!Directory.Exists(root)) {
+                string scanPath;
+                try{scanPath=NativePath.Extended(root);}
+                catch(Exception e) when(IsReadError(e)){Warn(root);continue;}
+                if(!Directory.Exists(scanPath)) {
                     if(required.Contains(root)) Warn(root);
                     continue;
                 }
                 string location = required.Contains(root) ? "Custom" :
                     root.StartsWith(User+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) ? "User" : "System";
-                Walk(root, location, 0);
+                Walk(scanPath, location, 0);
             }
         }
         private void Warn(string path) {
@@ -99,6 +102,7 @@ namespace Tripper {
             return false;
         }
         private void Add(string entry,string file,string ext,string location) {
+            entry=NativePath.Display(entry);
             string name=Path.GetFileNameWithoutExtension(entry);
             if(string.IsNullOrWhiteSpace(name))return;
             if(ext==".dll" && !LooksLikeVst2(file))return;

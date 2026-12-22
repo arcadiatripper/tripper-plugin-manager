@@ -15,11 +15,17 @@ namespace Tripper {
     // Win32 version resources and alternate streams can silently fail at MAX_PATH
     // even if the managed file operations accepted the same absolute path.
     internal static class NativePath {
-        internal static string ForWin32(string path){
-            if(Path.DirectorySeparatorChar!='\\' || path.Length<260)return path;
+        internal static string ForWin32(string path){return path.Length<260?path:Extended(path);}
+        // Child paths can cross MAX_PATH even when their selected root is short.
+        internal static string Extended(string path){
+            if(Path.DirectorySeparatorChar!='\\')return path;
             string full=Path.GetFullPath(path);
             if(full.StartsWith(@"\\?\",StringComparison.Ordinal) || full.StartsWith(@"\\.\",StringComparison.Ordinal))return full;
             return full.StartsWith(@"\\",StringComparison.Ordinal)?@"\\?\UNC\"+full.Substring(2):@"\\?\"+full;
+        }
+        internal static string Display(string path){
+            if(path.StartsWith(@"\\?\UNC\",StringComparison.OrdinalIgnoreCase))return @"\\"+path.Substring(8);
+            return path.StartsWith(@"\\?\",StringComparison.Ordinal)?path.Substring(4):path;
         }
     }
     internal static class Sources {
@@ -107,7 +113,7 @@ namespace Tripper {
             uint creationDisposition,uint flagsAndAttributes,IntPtr templateFile);
         internal static void MarkInternet(string path) {
             // A failed Zone.Identifier write fails closed on unsupported volumes.
-            using(var handle=CreateFileW(NativePath.ForWin32(path+":Zone.Identifier"),0x40000000,0,IntPtr.Zero,2,0x80,IntPtr.Zero)) {
+            using(var handle=CreateFileW(NativePath.Extended(path)+":Zone.Identifier",0x40000000,0,IntPtr.Zero,2,0x80,IntPtr.Zero)) {
                 if(handle.IsInvalid)throw new IOException("Zone information unavailable");
                 using(var stream=new FileStream(handle,FileAccess.Write)){
                     byte[] data=Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
@@ -116,7 +122,7 @@ namespace Tripper {
             }
         }
         internal static bool TestMarker(string directory){
-            string file=Path.Combine(directory,"marker-"+Guid.NewGuid().ToString("N")+".txt");
+            string file=NativePath.ForWin32(Path.Combine(directory,"marker-"+Guid.NewGuid().ToString("N")+".txt"));
             using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write))output.WriteByte(49);
             try{
                 MarkInternet(file);
@@ -124,7 +130,7 @@ namespace Tripper {
             }finally{File.Delete(file);}
         }
         internal static bool InternetMarked(string file){
-            using(var handle=CreateFileW(NativePath.ForWin32(file+":Zone.Identifier"),0x80000000,1,IntPtr.Zero,3,0x80,IntPtr.Zero)){
+            using(var handle=CreateFileW(NativePath.Extended(file)+":Zone.Identifier",0x80000000,1,IntPtr.Zero,3,0x80,IntPtr.Zero)){
                 if(handle.IsInvalid)return false;
                 using(var stream=new FileStream(handle,FileAccess.Read))
                 using(var reader=new StreamReader(stream,Encoding.ASCII))
@@ -172,8 +178,9 @@ namespace Tripper {
                                     if(response.Content.Headers.ContentLength>limit)return Fail("size");
                                     if(asset){
                                         writing=true;
-                                        Directory.CreateDirectory(directory);
                                         string drive=Path.GetPathRoot(directory);
+                                        directory=NativePath.Extended(directory);
+                                        Directory.CreateDirectory(directory);
                                         if(!string.IsNullOrEmpty(drive) && !drive.StartsWith(@"\\") && new DriveInfo(drive).AvailableFreeSpace<limit+1048576L)return Fail("space");
                                         temp=Path.Combine(directory,".tripper-"+Guid.NewGuid().ToString("N")+".part");
                                     }
