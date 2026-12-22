@@ -5,7 +5,8 @@ const newDraft=()=>({issue:'',expected:'',repeat:'',email:'',include:true})
 let draft=newDraft(),reportSending='',reportSequence=0,reportFailure=false,reportFromAbout=false
 function reportEnvironment(){
   const system=systems[env.os]||'Browser'
-  const info=['tripper plugin manager '+TPM.version,[system,env.system,env.arch,prefs.language].filter(Boolean).join(' · ')]
+  const build=Number.isInteger(env.managerBuild)?' (build '+env.managerBuild+')':''
+  const info=['tripper plugin manager '+TPM.version+build,[system,env.system,env.arch,prefs.language].filter(Boolean).join(' · ')]
   const codes=[manager.checkError,manager.error,...Object.values(checks).map(c=>c.error),
     ...queue.filter(j=>j.state==='failed').map(j=>j.error)]
   const known=TPM.unique(codes.filter(code=>typeof code==='string'&&/^(?:tls|dns|offline|transfer|timeout|rate|http\d{3}|hash|size|space|write|redirect|invalid|folder|gone|cache|rollback|schema|prefs|changed|signature|location|install|noticeHash)$/.test(code)))

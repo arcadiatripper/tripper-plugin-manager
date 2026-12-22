@@ -21,7 +21,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 // The compiler is invoked directly, without MSBuild's generated framework attributes.
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.1.22")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.1.23")]
 
 namespace Tripper {
     internal static class Program {
@@ -363,7 +363,7 @@ namespace Tripper {
                 var release=ManagerUpdate.Verified(data.text,checking:true);
                 if(release==null){Emit("manager",new{error=data.error??"signature"});return;}
                 if(release.Available){managerRelease=release;managerEnvelope=data.text;}
-                Emit("manager",new{available=release.Available,version=release.Number,size=release.Bytes,older=release.Build<ManagerUpdate.CurrentBuild});
+                Emit("manager",new{available=release.Available,version=release.Number,build=release.Build,size=release.Bytes,older=release.Build<ManagerUpdate.CurrentBuild});
             }catch(Exception e){Emit("manager",new{error=Transfer.Error(e)});}
             finally{checkingManager=false;}
         }
@@ -376,8 +376,8 @@ namespace Tripper {
             bool handedOff=false;
             try{
                 installingManager=true;
-                string prompt=Tr("tripper plugin manager "+release.Number+" 버전으로 업데이트하고 다시 열까요?\n플러그인과 설정은 그대로 유지됩니다. Windows에서 실행 여부를 한 번 더 물을 수 있습니다.",
-                    "Update and reopen tripper plugin manager "+release.Number+"?\nYour plug-ins and settings stay in place. Windows may ask for confirmation before opening.");
+                string prompt=Tr("tripper plugin manager "+release.Number+" 빌드 "+release.Build+"로 업데이트하고 다시 열까요?\n플러그인과 설정은 그대로 유지됩니다. Windows에서 실행 여부를 한 번 더 물을 수 있습니다.",
+                    "Update and reopen tripper plugin manager "+release.Number+" (build "+release.Build+")?\nYour plug-ins and settings stay in place. Windows may ask for confirmation before opening.");
                 if(MessageBox.Show(this,prompt,"tripper",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
                     MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Emit("managerDone",new{error="cancelled"});return;}
                 plan=ManagerInstall.Create(Path.GetDirectoryName(Application.ExecutablePath));
@@ -457,6 +457,7 @@ namespace Tripper {
                         ready["os"]="win";ready["arch"]="x64";ready["system"]=Environment.OSVersion.Version.ToString();
                         ready["prefs"]=config.prefs;ready["test"]=testing;
                         ready["managerVersion"]=ManagerUpdate.CurrentVersion;
+                        ready["managerBuild"]=ManagerUpdate.CurrentBuild;
                         Emit("ready",ready);
                         await Scan();break;
                     case "save":

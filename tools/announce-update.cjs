@@ -14,6 +14,17 @@ const read=file=>fs.readFileSync(file,'utf8')
 const gh=(args,input)=>execFileSync('gh',args,{input,encoding:'utf8',timeout:120000,stdio:['pipe','pipe','inherit']})
 const api=(args,input)=>JSON.parse(gh(['api','--hostname','github.com',...args],input))
 
+// A maintenance build can reuse its versioned URL. Refuse to sign the previous
+// public assets under a new build number during the transition.
+function testedHashes(){
+  const pins=path.join(__dirname,'releases',version)
+  const file=pins+'-'+build+'.sha256'
+  assert(fs.existsSync(file),'Missing tested archives for '+version+' build '+build)
+  const current=read(pins+'.sha256')
+  assert.equal(current.trim(),read(file).trim(),'The public release pins belong to a different build')
+  return current
+}
+
 function payload(dir,expected){
   assert.equal(expected.trim().split(/\r?\n/).length,2,'Expected two tested hashes')
   const lines=expected.trim().split(/\r?\n/).sort()
@@ -64,7 +75,7 @@ function run(args){
     'Usage: node tools/announce-update.cjs --check | --publish /private/path/key.pem')
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tripper-release-'))
   try {
-    const expected=read(path.join(__dirname,'releases',version+'.sha256'))
+    const expected=testedHashes()
     // The 0.2.x manager channel uses public GitHub pre-releases with exact version tags.
     const release=JSON.parse(gh(['release','view','v'+version,'--repo','github.com/'+repo,'--json','isDraft,tagName']))
     assert(release.tagName==='v'+version && release.isDraft===false,'Publish the versioned release first')
@@ -93,4 +104,4 @@ function run(args){
   }
 }
 if(require.main===module)run(process.argv.slice(2))
-module.exports={payload,verify,validateUpdate,archives}
+module.exports={payload,verify,validateUpdate,archives,testedHashes}

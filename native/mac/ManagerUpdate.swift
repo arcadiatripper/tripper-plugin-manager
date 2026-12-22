@@ -5,7 +5,7 @@ import Darwin
 /// The web UI can request a check or confirm it. Only the native app can select the release.
 struct ManagerUpdate {
     static let version = "0.2.1"
-    static let currentBuild = 22
+    static let currentBuild = 23
     static let feed = URL(string:"https://raw.githubusercontent.com/arcadiatripper/tripper-plugin-manager/main/manager-update.json")!
     static let publicKey = "BDYSs2BgVueXgtSQdHUYxNue/uimDUMXLnbue1WU8PlYErzHncb1fchnpNEt51+HgeHgniuOuNuuqh1GFresHz8="
     static let identifier = "com.tripper.pluginmanager"

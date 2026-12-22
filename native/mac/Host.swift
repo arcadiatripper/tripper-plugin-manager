@@ -102,6 +102,7 @@ final class Host {
             d["system"]="\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
             d["prefs"]=prefs;d["test"]=testing
             d["managerVersion"]=ManagerUpdate.version
+            d["managerBuild"]=ManagerUpdate.currentBuild
             emit("ready",d);scan()
         case "save":
             if !testing,let s=msg["prefs"] as? String, s.utf8.count<=524288{
@@ -185,7 +186,7 @@ private extension Host {
                     host.emit("manager",["error":result["error"] as? String ?? "signature"]);return
                 }
                 host.managerRelease=r.available ? r:nil
-                host.emit("manager",["available":r.available,"version":r.number,"size":r.bytes,"older":r.build<ManagerUpdate.currentBuild])
+                host.emit("manager",["available":r.available,"version":r.number,"build":r.build,"size":r.bytes,"older":r.build<ManagerUpdate.currentBuild])
             }
         }
         tasks["manager"]=job;job.start()
@@ -197,8 +198,8 @@ private extension Host {
         let ko = !prefs.contains("\"language\":\"en\"")
         let alert=NSAlert()
         alert.messageText=ko ? "매니저를 업데이트하고 다시 열까요?":"Update and reopen the manager?"
-        alert.informativeText=ko ? "tripper plugin manager \(release.number) 버전으로 업데이트합니다. 플러그인과 설정은 그대로 유지됩니다." :
-            "Download tripper plugin manager \(release.number) and replace this app. Your plug-ins and settings stay in place."
+        alert.informativeText=ko ? "tripper plugin manager \(release.number) 빌드 \(release.build)로 업데이트합니다. 플러그인과 설정은 그대로 유지됩니다." :
+            "Download tripper plugin manager \(release.number) (build \(release.build)) and replace this app. Your plug-ins and settings stay in place."
         alert.addButton(withTitle:ko ? "업데이트":"Update")
         alert.addButton(withTitle:ko ? "취소":"Cancel")
         confirming=true

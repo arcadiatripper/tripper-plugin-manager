@@ -1,7 +1,7 @@
 'use strict'
 // Inputs for the previous native clients. The host ZIP and SHA256SUMS.txt must already be downloaded.
 const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process')
-const {payload,archives}=require('../tools/announce-update.cjs')
+const {payload,archives,testedHashes}=require('../tools/announce-update.cjs')
 const version=require('../core.js').version
 const root=path.resolve(__dirname,'..'),dir=path.join(root,'build','published'),old=path.join(dir,'previous')
 const windows=process.platform==='win32'
@@ -20,7 +20,7 @@ for(const file of ['manager-update.json',...files.map(name=>'native/'+source+'/'
 const other=archives[windows?0:1]
 const url='https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v'+version+'/'+other
 execFileSync(windows?'curl.exe':'curl',['-fsSL','--retry','3',url,'-o',path.join(dir,other)],{stdio:'inherit'})
-const expected=fs.readFileSync(path.join(root,'tools','releases',version+'.sha256'),'utf8')
+const expected=testedHashes()
 fs.writeFileSync(path.join(dir,'payload.txt'),payload(dir,expected))
 console.log('PASS both published ZIPs match the tested release')
 if(!windows){

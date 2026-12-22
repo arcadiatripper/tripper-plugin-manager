@@ -158,8 +158,10 @@ function managerNotice(){
 function managerControls(section){
   section.replaceChildren(el('h3','',t('매니저 업데이트','Manager update')))
   const current=env.managerVersion||TPM.version
-  const next=manager.available&&manager.version!==current?' → '+manager.version:''
-  const title='tripper plugin manager  '+current+next
+  const build=n=>Number.isInteger(n)?t('빌드 ','Build ')+n:''
+  const here=build(env.managerBuild)
+  const next=manager.available?(manager.version===current?build(manager.build):manager.version):''
+  const title='tripper plugin manager  '+current+(here?' · '+here:'')+(next?' → '+next:'')
   const pending=hasPending()
   const status=manager.busy?t('새 버전을 확인하고 있습니다.','Checking for updates…'):
     manager.installing?t('파일을 확인한 뒤 매니저를 다시 엽니다.','Verifying files before reopening the manager…'):
@@ -237,7 +239,8 @@ function releaseSettings(body){
 }
 function about(body){
   const about=box('tripper plugin manager',body)
-  about.append(el('p','value','v'+TPM.version+'  ·  '+(host?[systems[env.os],env.system,env.arch].join(' '):t('브라우저 미리보기','Browser preview'))))
+  const build=Number.isInteger(env.managerBuild)?' · '+t('빌드 ','Build ')+env.managerBuild:''
+  about.append(el('p','value','v'+TPM.version+build+'  ·  '+(host?[systems[env.os],env.system,env.arch].join(' '):t('브라우저 미리보기','Browser preview'))))
   const report=button(t('버그 제보','Report a bug'),()=>openReport(true),'link')
   report.id='aboutReport'
   about.append(flex(host&&button(t('매니저 업데이트','Manager update'),()=>settings('updates'),'link'),report))

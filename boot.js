@@ -61,7 +61,7 @@ function readCache(){
   syncGrainSource()
 }
 // No file URLs or verification material are accepted from the UI. Authorization lives in the native host.
-const managerTime=()=>cacheKey('manager-'+(env.managerVersion||TPM.version))
+const managerTime=()=>cacheKey('manager-'+(env.managerVersion||TPM.version)+'-'+(env.managerBuild||0))
 function refreshManager(){
   managerNotice()
   sidebar()
@@ -81,7 +81,7 @@ function onManager(data){
   if(!manager.busy)return
   const valid=typeof data.available==='boolean'&&typeof data.version==='string'&&/^\d+\.\d+\.\d+$/.test(data.version)&&Number.isSafeInteger(data.size)&&data.size>0
   const checkError=data.error||(!valid?'signature':'')
-  manager={busy:false,applying:false,checkError,available:!checkError&&data.available,version:data.version,size:data.size,older:data.older===true}
+  manager={busy:false,applying:false,checkError,available:!checkError&&data.available,version:data.version,build:data.build,size:data.size,older:data.older===true}
   if(!env.test)store(managerTime(),String(checkError||manager.available?0:Date.now()))
   refreshManager()
 }
