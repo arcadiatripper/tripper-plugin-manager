@@ -1,0 +1,23 @@
+# Run with the public Windows ZIP and SHA256SUMS.txt in build/published.
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+Set-Location (Split-Path -Parent $PSScriptRoot)
+node tests/published.cjs
+if ($LASTEXITCODE -ne 0) { throw 'Previous client inputs failed.' }
+$Out = Join-Path $PWD 'build/published'
+$Old = Join-Path $Out 'previous'
+$Sdk = dotnet --list-sdks | Select-Object -Last 1
+if ($Sdk -notmatch '^([^ ]+) \[(.*)\]$') { throw 'Install a supported .NET SDK first.' }
+$Compiler = Join-Path $Matches[2] ($Matches[1] + '/Roslyn/bincore/csc.dll')
+$Runtime = Join-Path $env:SystemRoot 'Microsoft.NET/Framework64/v4.0.30319'
+$Refs = foreach ($Name in @('mscorlib','System','System.Core','System.Net.Http','System.Runtime.Serialization',
+                           'System.IO.Compression','System.IO.Compression.FileSystem','System.Web.Extensions','System.Xml')) {
+    "/r:$Runtime/$Name.dll"
+}
+$Code = @("$Old/ManagerUpdate.cs","$Old/ManagerInstall.cs","$Old/Transfer.cs",'tests/PublishedWindows.cs')
+$TestExe = Join-Path $Out 'test-previous.exe'
+& dotnet $Compiler /nologo /noconfig /nostdlib /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$TestExe" @Refs @Code
+if ($LASTEXITCODE -ne 0) { throw 'Previous updater test compilation failed.' }
+Copy-Item -LiteralPath 'native/windows/tripper plugin manager.exe.config' -Destination "$TestExe.config"
+& $TestExe
+if ($LASTEXITCODE -ne 0) { throw 'Previous Windows updater check failed.' }

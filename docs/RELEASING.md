@@ -24,7 +24,18 @@ node tools/announce-update.cjs --publish "/private/path/key.pem"
 
 The helper downloads both ZIPs and SHA256SUMS.txt, matches them to the checked-in hashes, verifies the previous record and runs the existing local signer. It updates only `manager-update.json` on main, then reads it back. A changed record or a build conflict stops publication. A repeat of the same release is a no-op. Public caches may take a few minutes to refresh.
 
-On Windows 0.2.0 the affected TLS defaults can prevent retrieval of the announcement itself. Use a new folder for a manual upgrade. To test the notice on a disposable 0.2.0 copy, close the running manager and copy the 0.2.1 `tripper plugin manager.exe.config` beside the old executable in the test folder. Check under **Settings → Updates** and confirm that the offered version and download size match before accepting. Keep Windows launch confirmation enabled.
+On Windows 0.2.0 the affected TLS defaults can prevent retrieval of the announcement itself. The old updater can also fail to save files deep in a directory tree. Extract the entire Windows ZIP into a new folder directly under Downloads for a manual upgrade. To test the notice on a disposable 0.2.0 copy, close the running manager and copy the 0.2.1 `tripper plugin manager.exe.config` beside the old executable in a short test path. Check under **Settings → Updates** and confirm that the offered version and download size match before accepting. Keep Windows launch confirmation enabled.
+
+## Checking the previous clients after signing
+
+After the public cache refreshes, run these optional checks from the updated repository. They start the two read-only GitHub Actions workflows on GitHub-hosted machines. No signing key is needed on either runner.
+
+```sh
+gh workflow run windows.yml --ref main -f package_sha256="$(awk '/Windows-x64.zip$/ {print $1}' tools/releases/0.2.1.sha256)"
+gh workflow run mac.yml --ref main -f package_sha256="$(awk '/macOS-universal.zip$/ {print $1}' tools/releases/0.2.1.sha256)"
+```
+
+The exchange steps compile the updater from the commit that announced 0.2.0 and check both public ZIPs in temporary directories. After signing, look for **PASS production notice for 0.2.1** on both platforms. Before signing or while a cache still serves 0.2.0, the log explicitly says **using test-only notice**. That path uses a temporary key and also verifies that the production key rejects the test notice. A passing trial alone does not confirm delivery of the real announcement. The app launch prompts on personal devices still need separate interactive checks.
 
 ## Packaging and testing
 
