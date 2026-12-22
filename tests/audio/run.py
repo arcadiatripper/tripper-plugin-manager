@@ -46,6 +46,16 @@ def verify(file, digest):
             raise ValueError("hash mismatch")
 
 
+def module_binary(path):
+    # Pedalboard on Windows needs the actual module inside a VST3 bundle.
+    if path.is_dir():
+        path = path / "Contents" / "x86_64-win" / path.name
+    path = path.resolve(strict=True)
+    if not path.is_relative_to(lab) or not path.is_file():
+        raise ValueError("unexpected module path")
+    return path
+
+
 def unzip(file, target):
     with zipfile.ZipFile(file) as z:
         if len(z.infolist()) > 8000 or sum(i.file_size for i in z.infolist()) > 900_000_000:
@@ -88,12 +98,7 @@ def process_module(path):
         if not re.search(r"[1-9]\d* passed, 0 failed, \d+ warnings?, 0 skipped", log, re.I):
             raise ValueError("CLAP processing unconfirmed " + clean(log))
         return {"kind": "CLAP", "summary":clean(log).split("└──")[-1].strip()}
-    # Pedalboard on Windows needs the actual module inside a VST3 bundle.
-    if path.is_dir():
-        path = (path / "Contents" / "x86_64-win" / path.name).resolve(strict=True)
-        if not path.is_relative_to(lab):
-            raise ValueError("unexpected VST3 module")
-    output = execute([sys.executable, "-I", render, path], timeout=40)
+    output = execute([sys.executable, "-I", render, module_binary(path)], timeout=40)
     results = [json.loads(line[13:]) for line in output.splitlines() if line.startswith("AUDIO_RESULT ")]
     if len(results) != 1:
         raise ValueError("No VST3 result " + clean(output))
@@ -104,7 +109,7 @@ tools = {name: helper(name) for name in helpers}
 rows = []
 for p in packages:
     key = p["key"]
-    row = {"key":key, "id":p["id"], "product":p["product"], "version":p["version"], "bytes":p["size"], "modules":[]}
+    row = {"key":key, "id":p["id"], "product":p["product"], "version":p["version"], "bytes":p["size"], "archiveHash":p["hash"], "modules":[]}
     rows.append(row)
     try:
         dest = lab / key
@@ -127,7 +132,11 @@ for p in packages:
             if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap"):
                 raise ValueError("wrong module path")
             module["path"] = file.relative_to(target).as_posix()
-            module["bundle"] = file.is_dir()
+            module["directory"] = file.is_dir()
+            binary = module_binary(file)
+            module["length"] = binary.stat().st_size
+            with binary.open("rb") as handle:
+                module["sha256"] = hashlib.file_digest(handle, "sha256").hexdigest()
             info = file / "Contents" / "Resources" / "moduleinfo.json"
             if info.is_file() and info.stat().st_size < 512000:
                 text = info.read_text(encoding="utf-8-sig", errors="replace")
@@ -149,6 +158,7 @@ for row in rows:
     for module in row["modules"]:
         path = lab / row["key"] / "plug-ins" / module.pop("path")
         try:
+            verify(module_binary(path), module["sha256"])
             result = process_module(path)
             module["result"] = result
             peaks = [r["peak"] for r in result.get("runs",[])]
