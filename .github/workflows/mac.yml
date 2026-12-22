@@ -10,6 +10,14 @@ on:
         type: boolean
         description: Run the Universal app on a standard Intel Mac instead of Apple Silicon
         default: false
+      trial:
+        type: boolean
+        description: Check the exact 0.2.1 build 24 candidate against both prior clients
+        default: false
+      tahoe:
+        type: boolean
+        description: Use macOS 26 for the candidate check
+        default: false
   push:
     branches: ['release/*']
     paths:
@@ -30,7 +38,7 @@ permissions:
 
 jobs:
   mac:
-    if: github.event.repository.private == false && !inputs.package_sha256
+    if: github.event.repository.private == false && !inputs.package_sha256 && !inputs.trial
     runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 30
     steps:
@@ -72,8 +80,51 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  trial:
+    if: github.event.repository.private == false && inputs.trial
+    runs-on: ${{ inputs.tahoe && (inputs.intel && 'macos-26-intel' || 'macos-26') || (inputs.intel && 'macos-15-intel' || 'macos-15') }}
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v5
+        with:
+          name: macOS-universal
+          github-token: ${{ github.token }}
+          run-id: 51017002724
+          path: build/published
+      - name: Verify the pinned archive before opening the candidate
+        run: |
+          set -eu
+          cd build/published
+          base=tripper-plugin-manager-0.2.1-macOS-universal
+          grep -F "  $base.zip" ../../tools/releases/0.2.1-24.sha256 | shasum -a 256 -c -
+          test "$(stat -f%z "$base.zip")" = 2792349
+          ditto -x -k "$base.zip" .
+          app="$base/tripper plugin manager.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/Manager" -verify_arch arm64 x86_64
+          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 24
+          uname -m
+          "$app/Contents/MacOS/Manager" --test
+      - name: Stage and roll back the exact Mac ZIP using the original build 21 and 22 updaters
+        run: |
+          set -eu
+          for prior in 21 22; do
+            TRIAL_PRIOR="$prior" sh tests/published-mac.sh
+          done
+      - name: Compare the candidate catalog and download flipper, Dexed and Surge XT
+        run: sh tests/mac.sh --published
+      - name: Check the live catalog and signed manager record
+        run: '"build/published/tripper-plugin-manager-0.2.1-macOS-universal/tripper plugin manager.app/Contents/MacOS/Manager" --test --live'
+
   published:
-    if: github.event.repository.private == false && inputs.package_sha256 != ''
+    if: github.event.repository.private == false && inputs.package_sha256 != '' && !inputs.trial
     runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 30
     steps:
