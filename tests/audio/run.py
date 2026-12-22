@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,15 +94,34 @@ def extract(file, target):
         raise ValueError("unsupported archive")
 
 
-def observe_editor(path, strictness, gui):
-    args = [tools["pluginval"], "--strictness-level", str(strictness),
+def software_renderer():
+    # Package a second copy of the host using Mesa's local Windows CI distribution.
+    # This is a temporary test directory. No system or plug-in folders are changed.
+    base = "https://github.com/pal1000/mesa-dist-win/releases/download/26.3.2/"
+    archive = lab / "mesa.7z"
+    execute(["curl.exe", "-fsSL", "--retry", "2", base + "mesa3d-26.3.2-release-msvc.7z", "-o", archive], timeout=135)
+    verify(archive, "c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08")
+    dest = lab / "mesa"
+    execute(["7z.exe", "x", str(archive), "-o" + str(dest), "x64/*"])
+    gl = (dest / "x64" / "opengl32.dll").resolve(strict=True)
+    if not gl.is_relative_to(dest) or not gl.is_file():
+        raise ValueError("Missing Windows x64 software renderer")
+    host = gl.parent / "pluginval.exe"
+    shutil.copy2(tools["pluginval"], host)
+    print("READY local Mesa Windows x64 software rendering for comparison", flush=True)
+    return host
+
+
+def observe_editor(path, software=False):
+    env = os.environ.copy()
+    if software:
+        env.update(GALLIUM_DRIVER="llvmpipe", LIBGL_ALWAYS_SOFTWARE="true")
+    args = [mesa_host if software else tools["pluginval"], "--strictness-level", "4",
             "--sample-rates", "44100,48000", "--block-sizes", "64,512",
             "--timeout-ms", "20000", "--random-seed", "23", "--verbose"]
-    if not gui:
-        args.append("--skip-gui-tests")
     args.extend(["--validate", path])
     try:
-        proc = subprocess.run(args, cwd=lab, timeout=65, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        proc = subprocess.run(args, cwd=lab, env=env, timeout=65, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               encoding="utf-8-sig", errors="replace", stdin=subprocess.DEVNULL)
         log, status = proc.stdout, proc.returncode
     except subprocess.TimeoutExpired as exc:
@@ -125,7 +145,8 @@ def observe_editor(path, strictness, gui):
     if status == -1 and "timeout" not in codes:
         codes.append("timeout")
     last = re.sub(r"[^a-zA-Z0-9 ._-]", "", attempts[-1])[:60] if attempts else ""
-    result = {"level":strictness, "gui":gui, "exit":status, "ok":status==0 and "SUCCESS" in log,
+    result = {"level":4, "gui":True, "renderer":"mesa" if software else "default",
+              "exit":status, "ok":status==0 and "SUCCESS" in log,
               **opened, "during":during, "last":last, "events":codes}
     print("OBSERVE", path.name, json.dumps(result), flush=True)
     return result
@@ -145,15 +166,8 @@ def process_module(path):
         raise ValueError("No successful pluginval audio test " + clean(log))
     host = {"kind": "pluginval", "audio": True, "warnings": sorted(set(clean(line) for line in log.splitlines()
                                                                     if "warning:" in line.lower()))[:6]}
-    # Record independent UI observations without treating them as audio results.
-    # Repeat the prior exceptions without a GUI to isolate bus checks and graphics.
-    host["observations"] = [observe_editor(path, 4, True)]
-    obs = host["observations"][0]
-    if (not obs["ok"] or not obs["cold"] or "graphics" in obs["events"] or
-            path.stem.lower() in {"magical8bitplug2", "tetraop", "dragonflyearlyreflections-vst",
-                                  "vitaliumverb", "haas_effect", "modeq"}):
-        host["observations"].append(observe_editor(path, 3, True))
-        host["observations"].append(observe_editor(path, 4, False))
+    # Observe each module with both renderers on the same host and the same bytes.
+    host["observations"] = [observe_editor(path), observe_editor(path, True)]
     if path.suffix.lower() == ".dll":
         return host
     output = execute([sys.executable, "-I", render, module_binary(path)], timeout=40)
@@ -164,6 +178,7 @@ def process_module(path):
 
 
 tools = {name: helper(name) for name in helpers}
+mesa_host = software_renderer()
 rows = []
 for p in packages:
     key = p["key"]
@@ -240,10 +255,14 @@ total = sum(len(row["modules"]) for row in rows)
 print(f"RESULT {count}/{len(rows)} verified downloads, {processed}/{total} processed modules")
 checked = [m.get("result",{}) for row in rows for m in row["modules"] if m["format"] != "CLAP"]
 editors = [r.get("secondHost",r).get("observations",[]) for r in checked]
-if len(editors) != 32 or not all(editors):
+if len(editors) != 32 or any(len(e)!=2 for e in editors):
     raise SystemExit("Incomplete editor observation matrix")
 print("EDITOR OBSERVATIONS",len(checked),"VST2 and VST3 modules",
       {mode:sum(bool(e[0].get(mode)) for e in editors) for mode in ("cold","warm","during","ok")})
 print("EDITOR EXCEPTIONS",sum(not e[0]["ok"] or not e[0]["during"] for e in editors))
+for i,label in enumerate(["default","mesa"]):
+    print("EDITOR RENDERER",label,
+          {mode:sum(bool(e[i].get(mode)) for e in editors) for mode in ("cold","warm","during","ok")},
+          "graphics diagnostics",sum("graphics" in e[i]["events"] for e in editors))
 if count != len(rows) or processed != total or any(r.get("error") for r in rows):
     raise SystemExit(1)

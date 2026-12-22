@@ -116,7 +116,7 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r tests/audio/requirements.txt
           if ($LASTEXITCODE -ne 0) { throw 'Missing test dependencies.' }
           ./tests/audio/compile.ps1
-      - name: Verify audio processing and record independent editor observations including failures
+      - name: Verify audio processing and compare editor diagnostics with default and software rendering
         shell: pwsh
         run: python -I -u tests/audio/run.py
       - name: Check module identities, installed versions, suites and update eligibility
@@ -129,7 +129,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windows-editor-observations
+          name: windows-rendering-observations
           path: build/audio/results.json
           if-no-files-found: warn
           retention-days: 2
