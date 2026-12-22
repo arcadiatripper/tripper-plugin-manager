@@ -100,13 +100,18 @@ def process_module(path):
         if not re.search(r"[1-9]\d* passed, 0 failed, \d+ warnings?, 0 skipped", log, re.I):
             raise ValueError("CLAP processing unconfirmed " + clean(log))
         return {"kind": "CLAP", "summary":clean(log).split("└──")[-1].strip()}
-    log = execute([tools["pluginval"], "--strictness-level", "3", "--skip-gui-tests",
+    log = execute([tools["pluginval"], "--strictness-level", "4",
                    "--sample-rates", "44100,48000", "--block-sizes", "64,512",
-                   "--random-seed", "23", "--verbose", "--validate", path], timeout=55)
+                   "--timeout-ms", "30000", "--random-seed", "23", "--verbose", "--validate", path], timeout=80)
     if "audio processing" not in log.lower() or "SUCCESS" not in log:
         raise ValueError("No successful pluginval audio test " + clean(log))
     host = {"kind": "pluginval", "audio": True, "warnings": sorted(set(clean(line) for line in log.splitlines()
                                                                     if "warning:" in line.lower()))[:6]}
+    opened = {stage: bool(re.search(r"Time taken to open editor \(" + stage + r"\)", log, re.I))
+              for stage in ("cold","warm")}
+    opened["duringAudio"] = "open editor whilst processing" in log.lower() and all(opened.values())
+    host["editor"] = opened
+    print("EDITOR", path.name, opened, flush=True)
     if path.suffix.lower() == ".dll":
         return host
     output = execute([sys.executable, "-I", render, module_binary(path)], timeout=40)
@@ -191,5 +196,9 @@ count = sum(row.get("verified",False) for row in rows)
 processed = sum("result" in m for row in rows for m in row["modules"])
 total = sum(len(row["modules"]) for row in rows)
 print(f"RESULT {count}/{len(rows)} verified downloads, {processed}/{total} processed modules")
+checked = [m.get("result",{}) for row in rows for m in row["modules"] if m["format"] != "CLAP"]
+editors = [r.get("secondHost",r).get("editor",{}) for r in checked]
+print("EDITOR RESULTS",len(checked),"VST2 and VST3 modules",
+      {mode:sum(bool(e.get(mode)) for e in editors) for mode in ("cold","warm","duringAudio")})
 if count != len(rows) or processed != total or any(r.get("error") for r in rows):
     raise SystemExit(1)
