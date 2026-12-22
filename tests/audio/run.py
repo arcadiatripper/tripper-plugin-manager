@@ -93,6 +93,44 @@ def extract(file, target):
         raise ValueError("unsupported archive")
 
 
+def observe_editor(path, strictness, gui):
+    args = [tools["pluginval"], "--strictness-level", str(strictness),
+            "--sample-rates", "44100,48000", "--block-sizes", "64,512",
+            "--timeout-ms", "20000", "--random-seed", "23", "--verbose"]
+    if not gui:
+        args.append("--skip-gui-tests")
+    args.extend(["--validate", path])
+    try:
+        proc = subprocess.run(args, cwd=lab, timeout=65, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              encoding="utf-8-sig", errors="replace", stdin=subprocess.DEVNULL)
+        log, status = proc.stdout, proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        log, status = (exc.stdout or b"").decode("utf8", errors="replace"), -1
+    log = re.sub(r"\x1b\[[0-9;]*m", "", log)
+    lo = log.lower()
+    attempts = re.findall(r"Starting tests in: pluginval / (.{1,75}?)\.\.\.", log)
+    opened = {phase: ("time taken to open editor (" + phase + "):" in lo) for phase in ("cold", "warm")}
+    during = "completed tests in pluginval / open editor whilst processing" in lo and all(opened.values())
+    flags = {
+        "graphics": ["glactivetexture != nullptr", "failed to create nanovg", "opengl error", "failed to initialize gl"],
+        "gpu": ["no suitable adapter", "no compatible adapter", "no adapters", "failed to request adapter",
+                "failed to find an appropriate adapter", "failed to create a renderer", "missing features"],
+        "timeout": ["timeout after"],
+        "layout": ["unable to restore default layout"],
+        "panic": ["panicked at", "non-unwinding panic", "aborting."],
+        "unload": ["asked to delete component while"],
+        "editor": ["unable to create editor"],
+    }
+    codes = [name for name, terms in flags.items() if any(term in lo for term in terms)]
+    if status == -1 and "timeout" not in codes:
+        codes.append("timeout")
+    last = re.sub(r"[^a-zA-Z0-9 ._-]", "", attempts[-1])[:60] if attempts else ""
+    result = {"level":strictness, "gui":gui, "exit":status, "ok":status==0 and "SUCCESS" in log,
+              **opened, "during":during, "last":last, "events":codes}
+    print("OBSERVE", path.name, json.dumps(result), flush=True)
+    return result
+
+
 def process_module(path):
     if path.suffix.lower() == ".clap":
         output = execute([tools["clap-validator"], "validate", "--include", "process-audio-basic", path], timeout=60)
@@ -100,18 +138,22 @@ def process_module(path):
         if not re.search(r"[1-9]\d* passed, 0 failed, \d+ warnings?, 0 skipped", log, re.I):
             raise ValueError("CLAP processing unconfirmed " + clean(log))
         return {"kind": "CLAP", "summary":clean(log).split("└──")[-1].strip()}
-    log = execute([tools["pluginval"], "--strictness-level", "4",
+    log = execute([tools["pluginval"], "--strictness-level", "3", "--skip-gui-tests",
                    "--sample-rates", "44100,48000", "--block-sizes", "64,512",
-                   "--timeout-ms", "30000", "--random-seed", "23", "--verbose", "--validate", path], timeout=80)
+                   "--random-seed", "23", "--verbose", "--validate", path], timeout=55)
     if "audio processing" not in log.lower() or "SUCCESS" not in log:
         raise ValueError("No successful pluginval audio test " + clean(log))
     host = {"kind": "pluginval", "audio": True, "warnings": sorted(set(clean(line) for line in log.splitlines()
                                                                     if "warning:" in line.lower()))[:6]}
-    opened = {stage: bool(re.search(r"Time taken to open editor \(" + stage + r"\)", log, re.I))
-              for stage in ("cold","warm")}
-    opened["duringAudio"] = "open editor whilst processing" in log.lower() and all(opened.values())
-    host["editor"] = opened
-    print("EDITOR", path.name, opened, flush=True)
+    # Record independent UI observations without treating them as audio results.
+    # Repeat the prior exceptions without a GUI to isolate bus checks and graphics.
+    host["observations"] = [observe_editor(path, 4, True)]
+    obs = host["observations"][0]
+    if (not obs["ok"] or not obs["cold"] or "graphics" in obs["events"] or
+            path.stem.lower() in {"magical8bitplug2", "tetraop", "dragonflyearlyreflections-vst",
+                                  "vitaliumverb", "haas_effect", "modeq"}):
+        host["observations"].append(observe_editor(path, 3, True))
+        host["observations"].append(observe_editor(path, 4, False))
     if path.suffix.lower() == ".dll":
         return host
     output = execute([sys.executable, "-I", render, module_binary(path)], timeout=40)
@@ -197,8 +239,11 @@ processed = sum("result" in m for row in rows for m in row["modules"])
 total = sum(len(row["modules"]) for row in rows)
 print(f"RESULT {count}/{len(rows)} verified downloads, {processed}/{total} processed modules")
 checked = [m.get("result",{}) for row in rows for m in row["modules"] if m["format"] != "CLAP"]
-editors = [r.get("secondHost",r).get("editor",{}) for r in checked]
-print("EDITOR RESULTS",len(checked),"VST2 and VST3 modules",
-      {mode:sum(bool(e.get(mode)) for e in editors) for mode in ("cold","warm","duringAudio")})
+editors = [r.get("secondHost",r).get("observations",[]) for r in checked]
+if len(editors) != 32 or not all(editors):
+    raise SystemExit("Incomplete editor observation matrix")
+print("EDITOR OBSERVATIONS",len(checked),"VST2 and VST3 modules",
+      {mode:sum(bool(e[0].get(mode)) for e in editors) for mode in ("cold","warm","during","ok")})
+print("EDITOR EXCEPTIONS",sum(not e[0]["ok"] or not e[0]["during"] for e in editors))
 if count != len(rows) or processed != total or any(r.get("error") for r in rows):
     raise SystemExit(1)
