@@ -7,7 +7,8 @@ const windows=process.platform==='win32'
 if(!windows && process.platform!=='darwin')throw Error('Run on Windows or macOS')
 const staged=process.argv[2]==='--staged'
 if(process.argv.length>2&&(!windows||!staged||!process.argv[3]||process.argv.length>5))throw Error('Expected --staged <release folder> [<build 22 folder>] on Windows')
-const sameVersion=staged&&!!process.argv[4]
+const artifact=!windows&&['21','22'].includes(process.env.TRIAL_PRIOR)
+const sameVersion=staged&&!!process.argv[4]||artifact&&process.env.TRIAL_PRIOR==='22'
 const root=path.resolve(__dirname,'..')
 const dir=path.join(root,'build',staged?sameVersion?'staged-22':'staged-21':'published'),old=path.join(dir,'previous')
 // Use the commit which published the signed 0.2.0 record and its corresponding client.
@@ -28,22 +29,31 @@ if(windows){
   fs.writeFileSync(path.join(old,'Framework.cs'),attributes.join('\n')+'\n')
 }
 // A staged trial never substitutes local bytes for the public URL in a production check.
-if(!staged){
+if(!staged&&!artifact){
   const other=archives[windows?0:1]
   const url='https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v'+version+'/'+other
   execFileSync(windows?'curl.exe':'curl',['-fsSL','--retry','3',url,'-o',path.join(dir,other)],{stdio:'inherit'})
 }
 const expected=testedHashes()
-const target=payload(staged?path.resolve(process.argv[3]):dir,expected)
+function macFixture(build,macBytes,winBytes){
+  const pins=fs.readFileSync(path.join(root,'tools/releases/0.2.1-'+build+'.sha256'),'utf8').trim().split(/\r?\n/)
+  const [mac,win]=archives.map(name=>pins.find(line=>line.endsWith('  '+name)).slice(0,64))
+  return ['tripper-manager-v1',version,build,macBytes,mac,winBytes,win].join('|')
+}
+// The Windows half is the length and digest independently verified in the Windows trial.
+const target=artifact?macFixture(23,2792078,1764524):payload(staged?path.resolve(process.argv[3]):dir,expected)
 fs.writeFileSync(path.join(dir,'payload.txt'),target)
-if(sameVersion){
+if(artifact){
+  if(sameVersion)fs.writeFileSync(path.join(dir,'prior.txt'),macFixture(22,2784249,1756007))
+  console.log('Using a test-only notice for the checked Mac artifact, previous build',process.env.TRIAL_PRIOR)
+}else if(sameVersion){
   const pinned=fs.readFileSync(path.join(root,'tools/releases/0.2.1-22.sha256'),'utf8')
   const prior=payload(path.resolve(process.argv[4]),pinned).split('|')
   if(version!=='0.2.1'||+prior[2]<=22||prior[6]===target.split('|')[6])throw Error('Expected a new 0.2.1 build')
   prior[2]='22'
   fs.writeFileSync(path.join(dir,'prior.txt'),prior.join('|'))
 }
-console.log('PASS both',staged?'staged':'published','ZIPs match the tested release')
+if(!artifact)console.log('PASS both',staged?'staged':'published','ZIPs match the tested release')
 if(!windows){
   // Exercise the same fallback paths as the UI when GitHub release metadata is throttled.
   const T=require('../core.js'),assert=require('node:assert/strict')

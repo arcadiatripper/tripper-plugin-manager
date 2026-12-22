@@ -41,6 +41,10 @@ import CryptoKit
             return record
         }
         check(record.hash == previous.hash && record.bytes == previous.bytes, "previous public release")
+        return try trial(payload)
+    }
+
+    static func trial(_ payload:String) throws -> ManagerUpdate {
         // Until the release owner signs the announcement, test only with an in-memory key.
         let key = P256.Signing.PrivateKey()
         let sig = try key.signature(for: Data(payload.utf8))
@@ -52,7 +56,7 @@ import CryptoKit
         guard let next = ManagerUpdate.verified(fixture, key: key.publicKey.x963Representation.base64EncodedString()) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        print("PASS production notice still at", record.number, record.build, "using test-only notice for", next.number, next.build)
+        print("PASS using test-only notice for", next.number, next.build)
         return next
     }
 
@@ -81,10 +85,19 @@ import CryptoKit
         defer { try? fm.removeItem(at: root) }
         let published = URL(fileURLWithPath: "build/published", isDirectory: true)
         let original = try String(contentsOf: published.appendingPathComponent("previous/manager-update.json"), encoding: .utf8)
-        guard let old = ManagerUpdate.verified(original), !old.available else { throw CocoaError(.fileReadCorruptFile) }
+        let prior=ProcessInfo.processInfo.environment["TRIAL_PRIOR"]
+        let old:ManagerUpdate
+        if prior=="22" {
+            old=try trial(String(contentsOf:published.appendingPathComponent("prior.txt"),encoding:.utf8))
+        } else {
+            guard let initial=ManagerUpdate.verified(original) else {throw CocoaError(.fileReadCorruptFile)}
+            old=initial
+        }
+        check(!old.available && old.build==ManagerUpdate.currentBuild,"initial build")
         let payload = try String(contentsOf: published.appendingPathComponent("payload.txt"), encoding: .utf8)
-        let next = try target(payload, previous: old)
-        check(next.available, "0.2.0 should offer this release")
+        let next = try prior == nil ? target(payload, previous: old) : trial(payload)
+        check(next.available, "offer the candidate")
+        print("PASS upgrade from build",old.build,"to build",next.build)
         _ = receive(old.source, release: old, into: root)
         try run("/usr/bin/ditto", ["-x", "-k", root.appendingPathComponent(old.source.lastPathComponent).path, root.path])
         let installed = root.appendingPathComponent(old.folder).appendingPathComponent(ManagerUpdate.appName)
@@ -92,15 +105,21 @@ import CryptoKit
         let expected = try inspect(published.appendingPathComponent(next.folder).appendingPathComponent(ManagerUpdate.appName), next)
         let plan = try ManagerInstall.staging(beside: installed)
         defer { plan.cleanup() }
-        _ = receive(next.source, release: next, into: plan.work)
+        if prior != nil {
+            let file=plan.work.appendingPathComponent("download.tmp")
+            try fm.copyItem(at:published.appendingPathComponent(next.source.lastPathComponent),to:file)
+            _ = try Sources.publish(file,dir:plan.work,source:next.source)
+        }else{
+            _ = receive(next.source, release: next, into: plan.work)
+        }
         try plan.prepare(next)
         try plan.swap(next)
         check(try inspect(installed, next) == expected, "replaced executable")
         let attributes = try installed.resourceValues(forKeys: [.quarantinePropertiesKey])
         check(attributes.quarantineProperties != nil, "preserve download quarantine")
-        print("PASS exchanged both public apps and preserved quarantine")
+        print("PASS exchanged both apps and preserved quarantine")
         try plan.swap(next)
         check(try inspect(installed, old) == before, "restored executable")
-        print("PASS restored the original 0.2.0 bundle")
+        print("PASS restored the original bundle for build",old.build)
     }
 }
