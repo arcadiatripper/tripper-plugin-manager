@@ -24,7 +24,7 @@ import CryptoKit
         if let asset = release {
             check(response["hash"] as? String == asset.hash && response["bytes"] as? Int64 == asset.bytes,
                   "downloaded archive size and digest")
-            print("PASS original 0.2.0 transfer verified", asset.folder, asset.bytes, "bytes")
+            print("PASS original transfer verified", asset.folder, asset.bytes, "bytes")
         }
         return response
     }

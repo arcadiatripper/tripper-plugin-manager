@@ -14,6 +14,10 @@ on:
         type: boolean
         description: Check the exact 0.2.1 build 23 candidate against both prior clients
         default: false
+      tahoe:
+        type: boolean
+        description: Use macOS 26 for the candidate check
+        default: false
   push:
     branches: ['release/*']
     paths:
@@ -78,7 +82,7 @@ jobs:
 
   trial:
     if: github.event.repository.private == false && inputs.trial
-    runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
+    runs-on: ${{ inputs.tahoe && (inputs.intel && 'macos-26-intel' || 'macos-26') || (inputs.intel && 'macos-15-intel' || 'macos-15') }}
     timeout-minutes: 20
     permissions:
       actions: read
