@@ -41,4 +41,14 @@ The Mac published-package job also downloads flipper, Dexed and Surge XT (about 
 
 ## Packaging and testing
 
+For a local 0.2.1 trial, keep both ZIPs and SHA256SUMS.txt for build 22 in `release`. Put the tested build 23 files in `release/build-23`. Pin the tested pairs in the candidate checkout first. These commands check the candidate with the original 0.2.0 and 0.2.1 updaters in temporary folders.
+
+```powershell
+./tests/published-windows.ps1 -Candidate release/build-23
+./tests/published-windows.ps1 -Candidate release/build-23 -Build22 release
+./tests/on-windows.ps1 -Release release/build-23 -Live
+```
+
+The first two trials use temporary test signatures and simulate cancelling the final launch. They compare every installed runtime file and verify rollback. The last command starts a separate copy in test mode. These checks never approve an operating system prompt or change an existing installation.
+
 Run `./tools/build-windows.ps1 -Test -UpdateTest` followed by `./tools/package-windows.ps1 -Destination release/build-23` in PowerShell 7. Use a new directory per build to retain old ZIPs. The archive uses the flat list of entries expected by the previous Windows updater. The Mac manager workflow builds and checks a Universal ZIP. Use the optional `intel=true` workflow input for Intel hardware. Pin the verified final SHA256SUMS.txt in both `tools/releases/VERSION-BUILD.sha256` and `tools/releases/VERSION.sha256` before announcing a release. Run each platform workflow with its `package_sha256` input to exercise the actual published archives. Use `node tests/announcement.cjs` for local checks that do not publish anything.

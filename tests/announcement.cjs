@@ -2,10 +2,17 @@
 // Local only. Never signs with the real key or writes the public update feed.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto')
 const assert=require('node:assert/strict')
-const {payload,verify,validateUpdate,archives}=require('../tools/announce-update.cjs')
+const {payload,verify,validateUpdate,archives,testedHashes}=require('../tools/announce-update.cjs')
 const current=fs.readFileSync(path.join(__dirname,'..','manager-update.json'),'utf8')
 assert(verify(current).startsWith('tripper-manager-v1|'))
 assert.throws(()=>verify(current.replace('tripper-manager-v1','not-a-release')))
+const pins=path.join(__dirname,'..','tools','releases')
+if(fs.existsSync(path.join(pins,'0.2.1-23.sha256'))){
+  const selected=testedHashes().trim()
+  assert.equal(selected,fs.readFileSync(path.join(pins,'0.2.1-23.sha256'),'utf8').trim())
+  const old=fs.readFileSync(path.join(pins,'0.2.1-22.sha256'),'utf8').trim().split(/\r?\n/)
+  for(const line of selected.split(/\r?\n/))assert(!old.includes(line),'build 22 bytes in a build 23 announcement')
+}
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tripper-announce-test-'))
 const sums=path.join(dir,'SHA256SUMS.txt')
 try {
