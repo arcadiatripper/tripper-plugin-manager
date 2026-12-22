@@ -18,8 +18,10 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 [assembly:System.Reflection.AssemblyTitle("tripper plugin manager")]
 [assembly:System.Reflection.AssemblyCompany("tripper")]
 [assembly:System.Reflection.AssemblyProduct("tripper plugin manager")]
-[assembly:System.Reflection.AssemblyVersion("0.2.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.0.21")]
+// The compiler is invoked directly, without MSBuild's generated framework attributes.
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+[assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.1.22")]
 
 namespace Tripper {
     internal static class Program {
@@ -39,7 +41,7 @@ namespace Tripper {
             using(var mutex=new Mutex(true,test?null:ManagerHandoff.MutexName,out bool unique)){
                 if(!unique){MessageBox.Show("이미 실행 중입니다.  ·  Already running.","tripper");return 0;}
                 try{
-                    using(var window=new Manager(test)){
+                    using(var window=new Manager(test,test && Array.IndexOf(args,"--live")>=0)){
                         Application.Run(window);
                         return window.ExitCode;
                     }
@@ -62,7 +64,7 @@ namespace Tripper {
         readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=32};
         readonly HttpClient client=Transfer.Client();
         readonly HashSet<string> feeds=new HashSet<string>();
-        readonly bool testing;
+        readonly bool testing,live;
         readonly string dataDir;
         readonly Settings config;
         readonly CancellationTokenSource shuttingDown=new CancellationTokenSource();
@@ -85,10 +87,12 @@ namespace Tripper {
             return Path.Combine(dir,"tripper");
         }
         readonly string defaultDownload=DefaultFolder();
-        string Destination{get{return string.IsNullOrEmpty(config.download)?defaultDownload:config.download;}}
+        string Destination{get{return testing?Path.Combine(dataDir,"테스트 downloads"):
+            string.IsNullOrEmpty(config.download)?defaultDownload:config.download;}}
         string Tr(string ko,string en){return config.prefs.Contains("\"language\":\"en\"")?en:ko;}
-        internal Manager(bool test){
+        internal Manager(bool test,bool online){
             testing=test;
+            live=test && online;
             dataDir=test?Path.Combine(Path.GetTempPath(),"tripper-qa-"+Guid.NewGuid().ToString("N")):
                 Path.Combine(Inventory.User,"tripper","PluginManager");
             Directory.CreateDirectory(dataDir);
@@ -187,6 +191,7 @@ namespace Tripper {
                         try{if(!Transfer.TestMarker(dataDir))ExitCode=8;}
                         catch(Exception){ExitCode=8;}
                     }
+                    if(ExitCode==0 && live)ExitCode=await LiveCheck(core);
                     if(!IsDisposed)Close();
                 }
             }catch(WebView2RuntimeNotFoundException){
@@ -199,6 +204,46 @@ namespace Tripper {
                 if(!testing)MessageBox.Show(Tr("앱 파일과 WebView2 런타임을 확인해 주세요.","Check the app files and WebView2 Runtime."),"tripper");
                 Close();
             }
+        }
+        // Only --test --live uses this path. All transfers stay in the disposable profile.
+        async Task<int> LiveCheck(CoreWebView2 core){
+            if(System.Net.ServicePointManager.SecurityProtocol!=System.Net.SecurityProtocolType.SystemDefault)return 20;
+            await core.ExecuteScriptAsync("closePanel();checkNow(false)");
+            for(int i=0;i<450;i++){
+                await Task.Delay(100);
+                var state=await core.ExecuteScriptAsync(@"(() => {
+                    if(checking||manager.busy)return 0
+                    if(manager.checkError||!manager.version)return 21
+                    if(!lastCheck||feedIDs.some(id=>checks[id]?.error))return 22
+                    const saved=lastCheck
+                    checks={};feeds={...bundled};lastCheck=0;readCache()
+                    if(lastCheck!==saved||!feedIDs.every(id=>checks[id]?.at))return 23
+                    return 1
+                })()");
+                if(state=="0")continue;
+                if(state!="1")return int.TryParse(state,out int reason)?reason:24;
+                if(await core.ExecuteScriptAsync(@"(() => {
+                    const p=groupsByID.get(TPM.ids.grain)
+                    if(!p?.beta)return 'stable'
+                    review([p])
+                    if(!$('startDownload')||$('startDownload').disabled)return 'missing'
+                    $('startDownload').click()
+                    return 'started'
+                })()")=="\"stable\"")return 0;
+                for(int n=0;n<900;n++){
+                    await Task.Delay(100);
+                    var done=await core.ExecuteScriptAsync("activeJob ? 0 : queue.length||prefs.history.length!==1 ? 25 : 1");
+                    if(done=="0")continue;
+                    if(done!="1")return 25;
+                    string file=Directory.GetFiles(Destination).Single();
+                    if(!file.EndsWith(".zip",StringComparison.OrdinalIgnoreCase) || !Transfer.InternetMarked(file))return 26;
+                    File.Delete(file);
+                    Directory.Delete(Destination,false);
+                    return 0;
+                }
+                return 27;
+            }
+            return 28;
         }
         void Quitting(object sender,FormClosingEventArgs args){
             if(installingManager && !allowQuit){args.Cancel=true;return;}
@@ -286,7 +331,7 @@ namespace Tripper {
             return msg.TryGetValue(key,out object o)?o as string??"":"";
         }
         async Task StartDownload(Map msg,string id){
-            if(testing || download!=null || !Uri.TryCreate(Value(msg,"url"),UriKind.Absolute,out Uri url) ||
+            if((testing && !live) || download!=null || !Uri.TryCreate(Value(msg,"url"),UriKind.Absolute,out Uri url) ||
                 !msg.TryGetValue("size",out object size) || !long.TryParse(size.ToString(),out long limit)){
                 Emit("download",new{id,error="invalid"});return;
             }
@@ -309,11 +354,11 @@ namespace Tripper {
             managerRelease=null;managerEnvelope=null;
             try{
                 var data=await new Transfer(client).Fetch(new Uri(ManagerUpdate.Feed),2048,null,null,null,shuttingDown.Token);
-                var release=ManagerUpdate.Verified(data.text);
+                var release=ManagerUpdate.Verified(data.text,checking:true);
                 if(release==null){Emit("manager",new{error=data.error??"signature"});return;}
                 if(release.Available){managerRelease=release;managerEnvelope=data.text;}
-                Emit("manager",new{available=release.Available,version=release.Number,size=release.Bytes});
-            }catch{Emit("manager",new{error="offline"});}
+                Emit("manager",new{available=release.Available,version=release.Number,size=release.Bytes,older=release.Build<ManagerUpdate.CurrentBuild});
+            }catch(Exception e){Emit("manager",new{error=Transfer.Error(e)});}
             finally{checkingManager=false;}
         }
         async Task ApplyManager(){
@@ -355,7 +400,7 @@ namespace Tripper {
             }
         }
         async Task Feed(string id){
-            if(testing || !Sources.Feeds.TryGetValue(id,out string source)||!feeds.Add(id))return;
+            if((testing && !live) || !Sources.Feeds.TryGetValue(id,out string source)||!feeds.Add(id))return;
             try{
                 var result=await new Transfer(client).Fetch(new Uri(source),id=="oas"?12582912:1048576,null,null,null,shuttingDown.Token);
                 Emit("feed",new{id,result.error,result.text});
@@ -363,7 +408,7 @@ namespace Tripper {
         }
         async Task Notice(string id,string version){
             var url=Sources.Notice(version);
-            if(testing||url==null||id!="grain"||!feeds.Add(id)){Emit("notice",new{id,error="invalid"});return;}
+            if((testing && !live)||url==null||id!="grain"||!feeds.Add(id)){Emit("notice",new{id,error="invalid"});return;}
             try{
                 var result=await new Transfer(client).Fetch(url,16384,null,null,null,shuttingDown.Token);
                 Emit("notice",new{id,result.error,result.text,result.bytes,result.hash});
@@ -431,9 +476,9 @@ namespace Tripper {
                         break;
                     case "export":Export(Value(msg,"text"));break;
                 }
-            }catch(Exception){
+            }catch(Exception failure){
                 if(closing)return;
-                if(cmd=="download"||cmd=="feed"||cmd=="notice")Emit(cmd,new{id,error="offline"});
+                if(cmd=="download"||cmd=="feed"||cmd=="notice")Emit(cmd,new{id,error=Transfer.Error(failure)});
                 else Emit("error",new{error=cmd=="export"?"write":"folder"});
             }
         }

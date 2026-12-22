@@ -168,7 +168,7 @@ private extension Host {
         guard tasks["manager"]==nil, !fetchingUpdate else{return}
         managerRelease=nil
         let job=Transfer(source:ManagerUpdate.feed,limit:2048){ [weak self] result in
-            let release=(result["text"] as? String).flatMap{ManagerUpdate.verified($0)}
+            let release=(result["text"] as? String).flatMap{ManagerUpdate.verified($0,checking:true)}
             DispatchQueue.main.async{
                 guard let host=self else{return}
                 host.tasks.removeValue(forKey:"manager")
@@ -176,7 +176,7 @@ private extension Host {
                     host.emit("manager",["error":result["error"] as? String ?? "signature"]);return
                 }
                 host.managerRelease=r.available ? r:nil
-                host.emit("manager",["available":r.available,"version":r.number,"size":r.bytes])
+                host.emit("manager",["available":r.available,"version":r.number,"size":r.bytes,"older":r.build<ManagerUpdate.currentBuild])
             }
         }
         tasks["manager"]=job;job.start()

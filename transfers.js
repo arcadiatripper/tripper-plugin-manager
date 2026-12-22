@@ -21,6 +21,9 @@ const hasPending=()=>queue.some(item=>['waiting','running','stopping'].includes(
 function errorMessage(code){
   const errors={
     offline:['네트워크 연결을 확인해 주세요.','Check your internet connection.'],timeout:['응답 시간이 초과되었습니다.','Request timed out.'],
+    tls:['서버와 보안 연결(TLS)을 맺지 못했습니다. 기기의 날짜와 시간, 시스템 업데이트를 확인해 주세요.','Could not establish a secure connection (TLS). Check your clock and system updates.'],
+    dns:['서버 주소를 찾을 수 없습니다. 네트워크와 DNS 설정을 확인해 주세요.','Could not resolve the server address. Check your connection and DNS settings.'],
+    transfer:['전송을 마치지 못했습니다. 앱을 다시 열고 재시도해 주세요.','Transfer failed. Reopen the app and try again.'],
     rate:['요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.','Rate limit reached. Try again later.'],
     noticeHash:['정식판 공지의 크기 또는 SHA-256이 일치하지 않습니다.','Release notice size or SHA-256 mismatch.'],
     hash:['SHA-256이 일치하지 않아 파일을 폐기했습니다.','SHA-256 mismatch. File discarded.'],

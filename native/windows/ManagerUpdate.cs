@@ -9,8 +9,8 @@ using System.Runtime.Serialization.Json;
 namespace Tripper {
     // The signed record has a fixed field order and contains no executable commands or paths.
     internal sealed class ManagerUpdate {
-        internal const string CurrentVersion = "0.2.0";
-        internal const int CurrentBuild = 21;
+        internal const string CurrentVersion = "0.2.1";
+        internal const int CurrentBuild = 22;
         internal const string Feed = "https://raw.githubusercontent.com/arcadiatripper/tripper-plugin-manager/main/manager-update.json";
         internal const string PublicKey = "BDYSs2BgVueXgtSQdHUYxNue/uimDUMXLnbue1WU8PlYErzHncb1fchnpNEt51+HgeHgniuOuNuuqh1GFresHz8=";
         internal const string AppName = "tripper plugin manager.exe";
@@ -45,7 +45,7 @@ namespace Tripper {
                 return ec.VerifyData(data,signature);
 #endif
         }
-        internal static ManagerUpdate Verified(string text,string key=PublicKey){
+        internal static ManagerUpdate Verified(string text,string key=PublicKey,bool checking=false){
             try{
                 if(text==null || Encoding.UTF8.GetByteCount(text)>2048)return null;
                 Envelope value;
@@ -57,8 +57,11 @@ namespace Tripper {
                 if(f.Length!=7 || f[0]!="tripper-manager-v1" ||
                     !Regex.IsMatch(f[1],@"\A(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){2}\z") ||
                     !Regex.IsMatch(f[2],@"\A[1-9][0-9]{0,4}\z") || !int.TryParse(f[2],out int build) ||
-                    build<CurrentBuild || build>65534 || new Version(f[1])<new Version(CurrentVersion) ||
-                    (build==CurrentBuild && f[1]!=CurrentVersion))return null;
+                    build>65534)return null;
+                // A manual install can precede publication of the signed announcement.
+                // Only a status check may read an earlier record. It cannot authorize a download.
+                int order=new Version(f[1]).CompareTo(new Version(CurrentVersion));
+                if(build<CurrentBuild ? !checking || order>0 : build==CurrentBuild ? order!=0 : order<0)return null;
                 for(int i=3;i<7;i+=2){
                     if(!Regex.IsMatch(f[i],@"\A[1-9][0-9]{0,7}\z") || int.Parse(f[i])>33554432 ||
                        !Regex.IsMatch(f[i+1],@"\A[0-9a-f]{64}\z"))return null;

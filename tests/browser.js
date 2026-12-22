@@ -88,7 +88,7 @@ try{
  fakeEvent('manager',{error:'signature'})
  check(!manager.busy&&modalText('서명')&&!$('managerNotice')&&checking,'manager verification independent from catalog')
  click('managerAction')
- fakeEvent('manager',{version:'0.2.0',size:1234567,available:true})
+ fakeEvent('manager',{version:'0.2.1',size:1234567,available:true})
  check($('managerNotice')&&!messages.some(m=>m.cmd==='applyManager'),'manager available without auto-install')
  click('close');click('managerNotice')
  check(panelPage==='updates'&&modalText('매니저 업데이트'),'manager shortcut')
@@ -109,8 +109,12 @@ try{
  fakeEvent('managerDone',{error:'install'})
  check(modalText('홈페이지에서 받기'),'manual recovery')
  checkManager()
- fakeEvent('manager',{version:'0.2.0',size:1234567,available:false})
+ fakeEvent('manager',{version:'0.2.1',size:1234567,available:false})
  check(!$('managerNotice')&&modalText('최신 버전입니다.'),'current version suppresses notice')
+ checkManager()
+ fakeEvent('manager',{version:'0.2.0',size:1234567,available:false,older:true})
+ check(!$('managerNotice')&&modalText('업데이트 공지보다 최신')&&!manager.checkError,'manual installation before announcement')
+ check(errorMessage('tls').includes('TLS')&&errorMessage('dns').includes('DNS'),'connection errors are distinguishable')
  for(const id of feedIDs)receive('feed',{id,text:id==='oas'?'{"version":"1.0"}':'{}'})
  check(!checking&&checks.oas.error&&feeds.oas.length===bundled.oas.length,'bad cache')
  const requestCount=messages.length
@@ -247,7 +251,7 @@ try{
  prefs.language=english?'en':'ko';prefs.theme=dark?'dark':'light'
  if(['general','paths','about'].includes(target)){go('all');settings(target)}
  else if(target==='settings'){go('all');settings('updates')}
- else if(target==='manager'){go('all');checkManager();fakeEvent('manager',{version:'0.2.1',size:2345678,available:true});settings('updates')}
+ else if(target==='manager'){go('all');checkManager();fakeEvent('manager',{version:'0.2.2',size:2345678,available:true});settings('updates')}
  else if(target==='grain'){go('tripper');detail(TPM.ids.grain)}
  else if(target==='detail'){go('all');detail(TPM.ids.dexed)}
  else if(target==='korean'){go('all');detail('chowdhury-dsp/chowtapemodel');$('content').querySelector('.original').open=true}

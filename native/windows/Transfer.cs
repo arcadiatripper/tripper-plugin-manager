@@ -73,8 +73,24 @@ namespace Tripper {
                 AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate
             };
             var client=new HttpClient(handler){Timeout=Timeout.InfiniteTimeSpan};
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("tripper-plugin-manager/0.2.0");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("tripper-plugin-manager/"+ManagerUpdate.CurrentVersion);
             return client;
+        }
+        internal static string Error(Exception error,bool writing=false){
+            if(writing)return "write";
+            for(Exception e=error;e!=null;e=e.InnerException){
+                if(e is System.Security.Authentication.AuthenticationException)return "tls";
+                if(e is WebException web){
+                    switch(web.Status){
+                        case WebExceptionStatus.TrustFailure:
+                        case WebExceptionStatus.SecureChannelFailure:return "tls";
+                        case WebExceptionStatus.Timeout:return "timeout";
+                        case WebExceptionStatus.NameResolutionFailure:
+                        case WebExceptionStatus.ProxyNameResolutionFailure:return "dns";
+                    }
+                }
+            }
+            return error is HttpRequestException || error is WebException || error is IOException?"offline":"transfer";
         }
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true)]
         static extern SafeFileHandle CreateFileW(string name,uint desiredAccess,uint shareMode,IntPtr attributes,
@@ -94,13 +110,16 @@ namespace Tripper {
             using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write))output.WriteByte(49);
             try{
                 MarkInternet(file);
-                using(var handle=CreateFileW(file+":Zone.Identifier",0x80000000,1,IntPtr.Zero,3,0x80,IntPtr.Zero)){
-                    if(handle.IsInvalid)return false;
-                    using(var stream=new FileStream(handle,FileAccess.Read))
-                    using(var reader=new StreamReader(stream,Encoding.ASCII))
-                        return reader.ReadToEnd().Contains("ZoneId=3");
-                }
+                return InternetMarked(file);
             }finally{File.Delete(file);}
+        }
+        internal static bool InternetMarked(string file){
+            using(var handle=CreateFileW(file+":Zone.Identifier",0x80000000,1,IntPtr.Zero,3,0x80,IntPtr.Zero)){
+                if(handle.IsInvalid)return false;
+                using(var stream=new FileStream(handle,FileAccess.Read))
+                using(var reader=new StreamReader(stream,Encoding.ASCII))
+                    return reader.ReadToEnd().Contains("ZoneId=3");
+            }
         }
         private static string Publish(string temp,string dir,string name){
             for(int i=0;i<1000;i++){
@@ -196,7 +215,7 @@ namespace Tripper {
                     return Fail("redirect");
                 } catch(OperationCanceledException){return Fail(user.IsCancellationRequested?"cancelled":"timeout");}
                 catch(DecoderFallbackException){return Fail("schema");}
-                catch(Exception){return Fail(user.IsCancellationRequested?"cancelled":life.IsCancellationRequested?"timeout":writing?"write":"offline");}
+                catch(Exception e){return Fail(user.IsCancellationRequested?"cancelled":life.IsCancellationRequested?"timeout":Error(e,writing));}
                 finally{if(temp!=null)try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
             }
         }

@@ -1,8 +1,12 @@
-# tripper plugin manager 0.2.0
+# tripper plugin manager 0.2.1
 
-[홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0)
+[홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1)
 
 ## 매니저 업데이트
+
+**Windows 0.2.0에서 연결 오류가 날 때**
+
+기존 앱을 종료하고 [0.2.1 Windows ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) 전체를 새 폴더에 풀어 주세요. 새 폴더의 `tripper plugin manager.exe`를 열면 기존 설정과 즐겨찾기를 그대로 사용합니다. 기존 앱에서 업데이트 공지까지 받지 못할 때도 이 방법을 쓸 수 있습니다. 바로가기가 있다면 새 폴더의 실행 파일로 변경해 주세요.
 
 **설정 → 업데이트 → 매니저 업데이트**에서 새 버전을 확인하세요. **업데이트**를 누르고 확인하면 매니저만 교체하고 다시 엽니다. 플러그인과 설정은 그대로 유지됩니다. **자동 확인**을 수동으로 바꾸면 직접 확인할 때만 새 버전을 조회합니다.
 
@@ -30,6 +34,10 @@
 - 다른 제작자의 플러그인도 각 제작자의 설치 방법과 이용 조건을 확인해 주세요. 매니저를 사용하지 않아도 [flipper를 직접 받으실 수 있습니다](https://arcadiatripper.com/ko/flipper/#download).
 
 ## Update the manager
+
+**Connection errors on Windows 0.2.0**
+
+Quit the old app and extract the entire [Windows 0.2.1 ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) into a new folder. Open `tripper plugin manager.exe` there. It uses your existing settings and favorites. This also works when the old app cannot check for updates. Point any shortcuts to the new executable.
 
 Choose **Settings → Updates → Manager update**. If an update is available, choose **Update** and confirm to replace and reopen the manager. Your plug-ins and preferences stay in place. Set **Check automatically** to **Manually** for on-demand checks only.
 

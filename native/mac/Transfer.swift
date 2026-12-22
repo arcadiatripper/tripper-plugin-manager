@@ -85,7 +85,7 @@ final class Transfer:NSObject,URLSessionDataDelegate,@unchecked Sendable {
         config.timeoutIntervalForResource=expected==nil ? 35:3600
         let session=URLSession(configuration:config,delegate:self,delegateQueue:nil)
         var req=URLRequest(url:source)
-        req.setValue("tripper-plugin-manager/0.2.0",forHTTPHeaderField:"User-Agent")
+        req.setValue("tripper-plugin-manager/"+ManagerUpdate.version,forHTTPHeaderField:"User-Agent")
         req.setValue(expected==nil && !metadataAsset ? "application/json":"application/octet-stream",forHTTPHeaderField:"Accept")
         task=session.dataTask(with:req)
         task?.resume()

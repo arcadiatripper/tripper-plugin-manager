@@ -41,6 +41,10 @@ class PortableTests {
     static async Task Run(string dir){
         var exe="build/windows/tripper plugin manager.exe";
         Check(File.Exists(exe+".config"),"configuration matches the executable name");
+        var switches=System.Xml.Linq.XDocument.Load(exe+".config").Root.Element("runtime")
+            .Element("AppContextSwitchOverrides").Attribute("value").Value.Split(';');
+        Check(switches.Contains("Switch.System.Net.DontEnableSchUseStrongCrypto=false") &&
+              switches.Contains("Switch.System.Net.DontEnableSystemDefaultTlsVersions=false"),"OS TLS defaults in shipped config");
         Check(Directory.GetFiles("build/windows","*.exe").Length==1,"one Windows launcher");
         using(var stream=File.OpenRead(exe))
         using(var pe=new PEReader(stream)){
@@ -48,7 +52,15 @@ class PortableTests {
             Check(pe.PEHeaders.PEHeader.Subsystem==Subsystem.WindowsGui,"winexe");
             Check(pe.PEHeaders.PEHeader.ResourceTableDirectory.Size>10000,"icon/manifest");
             var md=pe.GetMetadataReader();
-            Check(md.GetAssemblyDefinition().Version.ToString()=="0.2.0.0","version");
+            Check(md.GetAssemblyDefinition().Version.ToString()=="0.2.1.0","version");
+            Check(md.GetAssemblyDefinition().GetCustomAttributes().Any(handle=>{
+                var attribute=md.GetCustomAttribute(handle);
+                if(attribute.Constructor.Kind!=HandleKind.MemberReference)return false;
+                var parent=md.GetMemberReference((MemberReferenceHandle)attribute.Constructor).Parent;
+                if(parent.Kind!=HandleKind.TypeReference || md.GetString(md.GetTypeReference((TypeReferenceHandle)parent).Name)!="TargetFrameworkAttribute")return false;
+                var blob=md.GetBlobReader(attribute.Value);
+                return blob.ReadUInt16()==1 && blob.ReadSerializedString()==".NETFramework,Version=v4.8";
+            }),"Windows executable targets .NET Framework 4.8");
             Check(md.GetString(md.GetAssemblyDefinition().Name)=="tripper plugin manager","assembly name");
             Check(md.GetString(md.GetModuleDefinition().Name)==Path.GetFileName(exe),"module name");
             var refs=md.AssemblyReferences.Select(r=>md.GetString(md.GetAssemblyReference(r).Name));
@@ -83,6 +95,13 @@ class PortableTests {
         Check(Sources.FileName(source)=="Installer.exe","installer");
         Check(Sources.FileName(new Uri(Root.Replace("https:","http:")+"Installer.exe"))==null,"TLS");
         var fake=new Handler();
+        Check(Transfer.Error(new HttpRequestException("test",new WebException("test",WebExceptionStatus.SecureChannelFailure)))=="tls","secure channel");
+        Check(Transfer.Error(new WebException("test",WebExceptionStatus.TrustFailure))=="tls","TLS trust");
+        Check(Transfer.Error(new System.Security.Authentication.AuthenticationException())=="tls","TLS handshake");
+        Check(Transfer.Error(new WebException("test",WebExceptionStatus.NameResolutionFailure))=="dns","DNS");
+        Check(Transfer.Error(new WebException("test",WebExceptionStatus.Timeout))=="timeout","timeout");
+        Check(Transfer.Error(new IOException(),true)=="write","disk error");
+        Check(Transfer.Error(new InvalidOperationException())=="transfer","unexpected exception is not reported as offline");
         int marked=0;
         long read=0;
         using(var client=new HttpClient(fake)){
@@ -159,7 +178,7 @@ class PortableTests {
         string exe=Path.Combine(home,ManagerUpdate.AppName),html=Path.Combine(home,"ui","index.html"),keep=Path.Combine(home,"START.md");
         File.WriteAllText(exe,"old");File.WriteAllText(html,"old UI");File.WriteAllText(keep,"personal file");
         var plan=ManagerInstall.Create(home);
-        var zipdir="tripper-plugin-manager-0.2.0-Windows-x64";
+        var zipdir="tripper-plugin-manager-0.2.1-Windows-x64";
         string archive=Path.Combine(plan.Work,zipdir+".zip");
         using(var file=File.Create(archive))
         using(var zip=new ZipArchive(file,ZipArchiveMode.Create)){
@@ -173,7 +192,7 @@ class PortableTests {
         using(var signer=ECDsa.Create(ECCurve.NamedCurves.nistP256)){
             var point=signer.ExportParameters(false).Q;
             var key=Convert.ToBase64String(new byte[]{4}.Concat(point.X).Concat(point.Y).ToArray());
-            var release="tripper-manager-v1|0.2.0|22|123|"+new string('e',64)+"|"+new FileInfo(archive).Length+"|"+ManagerInstall.Digest(archive);
+            var release="tripper-manager-v1|0.2.1|23|123|"+new string('e',64)+"|"+new FileInfo(archive).Length+"|"+ManagerInstall.Digest(archive);
             var signature=Convert.ToBase64String(signer.SignData(Encoding.UTF8.GetBytes(release),HashAlgorithmName.SHA256));
             var envelope=JsonSerializer.Serialize(new{release,signature});
             var update=ManagerUpdate.Verified(envelope,key);
@@ -206,10 +225,13 @@ class PortableTests {
         var key=Fixture("public.txt");
         var release=ManagerUpdate.Verified(Fixture("new.json"),key);
         Check(release!=null && release.Available && release.Bytes==2049 && release.Hash==new string('d',64),"manager Windows fields");
-        Check(release.Source.AbsoluteUri=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip","fixed manager location");
+        Check(release.Source.AbsoluteUri=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.2/tripper-plugin-manager-0.2.2-Windows-x64.zip","fixed manager location");
         Check(ManagerUpdate.Verified(Fixture("new.json"))==null,"reject unrelated key");
         Check(ManagerUpdate.Verified(Fixture("same-version.json"),key)?.Available==true,"build update");
         Check(ManagerUpdate.Verified(Fixture("current.json"),key)?.Available==false,"no repeat");
+        Check(ManagerUpdate.Verified(Fixture("previous.json"),key,checking:true)?.Available==false,"previous signed announcement after manual upgrade");
+        Check(ManagerUpdate.Verified(Fixture("previous.json"),key)==null,"previous build cannot be installed");
+        Check(ManagerUpdate.Verified(Fixture("previous.json"),checking:true)==null,"check still requires the correct signer");
         foreach(var bad in Fixture("reject.txt").Split('\n'))Check(ManagerUpdate.Verified(bad,key)==null,"invalid manager manifest");
     }
     static async Task<int> Main(string[] args){

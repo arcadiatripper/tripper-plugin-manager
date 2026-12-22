@@ -1,0 +1,63 @@
+name: Mac manager
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/*']
+    paths:
+      - '.github/workflows/mac.yml'
+      - 'tools/build-mac.sh'
+      - 'native/mac/**'
+      - 'docs/NOTICES.md'
+      - 'docs/START.md'
+      - 'tests/*.swift'
+      - 'tests/*.cjs'
+      - 'tests/mac.sh'
+      - 'assets/**'
+      - '*.js'
+      - '*.html'
+      - '*.css'
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check catalog, transfers and update rollback
+        run: |
+          node tests/core.cjs
+          node tests/beta-files.cjs
+          sh tests/mac.sh
+      - name: Build universal app and run WebKit checks
+        run: |
+          sh tools/build-mac.sh
+          "tripper plugin manager.app/Contents/MacOS/Manager" --test
+      - name: Package the app and check the extracted copy
+        run: |
+          set -eu
+          app='tripper plugin manager.app'
+          version=$(node -p 'require("./core.js").version')
+          test "$version" = "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+          base="tripper-plugin-manager-$version-macOS-universal"
+          mkdir -p "release/$base" build/extracted
+          ditto "$app" "release/$base/$app"
+          cp docs/START.md docs/NOTICES.md "release/$base/"
+          (cd release && /usr/bin/zip -X -q -r "$base.zip" "$base" -D)
+          ditto -x -k "release/$base.zip" build/extracted
+          target="build/extracted/$base/$app"
+          codesign --verify --deep --strict --verbose=2 "$target"
+          lipo -verify_arch arm64 x86_64 "$target/Contents/MacOS/Manager"
+          "$target/Contents/MacOS/Manager" --test
+          shasum -a 256 "release/$base.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-universal
+          path: release/*-macOS-universal.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

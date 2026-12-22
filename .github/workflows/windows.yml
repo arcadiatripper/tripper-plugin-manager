@@ -36,11 +36,11 @@ jobs:
       - name: Test inventory and download the published flipper VST3 into temporary storage
         shell: pwsh
         run: dotnet run --project tests/TransferChecks.csproj -c Release -- --live
-      - name: Open the bundled interface and scan in test mode
+      - name: Exercise the shipping .NET Framework app, WebView2 and a real download
         shell: pwsh
         run: |
-          $Run = Start-Process -FilePath "$PWD/build/windows/tripper plugin manager.exe" -ArgumentList '--test' -PassThru
-          if (!$Run.WaitForExit(60000)) { throw 'WebView2 smoke test timed out.' }
+          $Run = Start-Process -FilePath "$PWD/build/windows/tripper plugin manager.exe" -ArgumentList '--test --live' -WindowStyle Hidden -PassThru
+          if (!$Run.WaitForExit(165000)) { throw 'WebView2 smoke test timed out.' }
           $Run.Refresh()
           if ($Run.ExitCode -ne 0) { throw "WebView2 check failed with exit code $($Run.ExitCode)." }
           Write-Host 'PASS Windows x64 desktop test'
@@ -50,13 +50,13 @@ jobs:
           EXPECTED: ${{ inputs.package_sha256 }}
         shell: pwsh
         run: |
-          $source = 'https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.0/'
+          $source = 'https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/'
           $release = New-Item -Type Directory -Path "$PWD/build/acceptance"
-          foreach ($name in @('tripper-plugin-manager-0.2.0-Windows-x64.zip', 'SHA256SUMS.txt')) {
+          foreach ($name in @('tripper-plugin-manager-0.2.1-Windows-x64.zip', 'SHA256SUMS.txt')) {
             Invoke-WebRequest -Uri ($source + $name) -OutFile (Join-Path $release.FullName $name)
           }
-          $zip = Join-Path $release.FullName 'tripper-plugin-manager-0.2.0-Windows-x64.zip'
+          $zip = Join-Path $release.FullName 'tripper-plugin-manager-0.2.1-Windows-x64.zip'
           if ($env:EXPECTED -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $env:EXPECTED) {
             throw 'The published package does not match the requested checksum.'
           }
-          ./tests/on-windows.ps1 -Release $release.FullName
+          ./tests/on-windows.ps1 -Release $release.FullName -Live

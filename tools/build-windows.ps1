@@ -57,7 +57,12 @@ Move-Item -LiteralPath $Stage -Destination $Output
 if ($UpdateTest) {
     # This fixture never enters the release directory or the shipping executable.
     $Trial = New-Item -ItemType Directory -Force -Path "$Build/updates-test"
-    $UpdateCode = @('native/windows/ManagerHandoff.cs','native/windows/ManagerInstall.cs','native/windows/Transfer.cs')
+    # The running desktop manager must never share its instance lock with this test.
+    $TrialMutex = 'Local\TripperPluginManager.Trial.' + [guid]::NewGuid().ToString('N')
+    $Handoff = (Get-Content -Encoding utf8 -Raw native/windows/ManagerHandoff.cs).Replace('Local\TripperPluginManager.02',$TrialMutex)
+    if (!$Handoff.Contains($TrialMutex)) { throw 'Could not isolate the handoff test.' }
+    $Handoff | Set-Content -Encoding utf8 "$Trial/IsolatedHandoff.cs"
+    $UpdateCode = @("$Trial/IsolatedHandoff.cs",'native/windows/ManagerInstall.cs','native/windows/Transfer.cs')
     & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:HANDOFF /target:winexe /platform:x64 "/out:$Trial/tripper plugin manager.exe" @AssemblyRefs @UpdateCode native/windows/ManagerUpdate.cs tests/NextManager.cs
     if ($LASTEXITCODE -ne 0) { throw 'Update fixture build failed.' }
     & dotnet run --project tests/TransferChecks.csproj -c Release
@@ -67,12 +72,12 @@ if ($UpdateTest) {
     $Pinned = (Get-Content -Raw -LiteralPath 'tools/update-public.txt').Trim()
     $Harness = New-Item -ItemType Directory -Path "$Trial/trial $([guid]::NewGuid().ToString('N'))"
     (Get-Content -Raw native/windows/ManagerUpdate.cs).Replace($Pinned,$Public) | Set-Content -Encoding utf8 "$Harness/Trial.cs"
-    Copy-Item "$Trial/trial.json","$Trial/tripper-plugin-manager-0.2.0-Windows-x64.zip" -Destination $Harness
+    Copy-Item "$Trial/trial.json","$Trial/tripper-plugin-manager-0.2.1-Windows-x64.zip" -Destination $Harness
     Set-Content -LiteralPath "$Harness/trial-only.txt" -Value 'isolated test'
     & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:winexe /platform:x64 "/out:$Harness/tripper plugin manager.exe" @AssemblyRefs @UpdateCode "$Harness/Trial.cs" tests/Handoff.cs
     if ($LASTEXITCODE -ne 0) { throw 'Update parent build failed.' }
     $Before = (Get-FileHash "$Harness/tripper plugin manager.exe").Hash
-    $Parent = Start-Process -FilePath "$Harness/tripper plugin manager.exe" -PassThru
+    $Parent = Start-Process -FilePath "$Harness/tripper plugin manager.exe" -WindowStyle Hidden -PassThru
     if (!$Parent.WaitForExit(90000)) { throw 'Update handoff timed out.' }
     $Parent.Refresh()
     if ($Parent.ExitCode -ne 0) { throw "Failed to transfer control $($Parent.ExitCode)" }
@@ -81,7 +86,8 @@ if ($UpdateTest) {
         if ((Test-Path "$Harness/reopened.txt") -and !(Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) { break }
         # Leave Windows protection on. In an unattended test only close our own fixture's prompt.
         $Prompt = Get-Process -Name Update -ErrorAction SilentlyContinue | Where-Object {
-            $_.Path -and $_.Path.StartsWith("$Harness\tripper-update-") -and $_.MainWindowTitle -eq 'Open File - Security Warning'
+            $_.Path -and $_.Path.StartsWith("$Harness\tripper-update-") -and
+            $_.MainWindowTitle -in @('Open File - Security Warning','파일 열기 - 보안 경고')
         } | Select-Object -First 1
         if ($Prompt) {
             if ((Get-FileHash "$Harness/tripper plugin manager.exe").Hash -ne (Get-FileHash "$Trial/tripper plugin manager.exe").Hash) { throw 'Wrong executable at consent.' }
@@ -99,7 +105,9 @@ if ($UpdateTest) {
         Write-Host 'PASS Windows signed update, exit, replacement, internet mark, system consent and rollback on cancellation. Successful restart requires interactive consent.'
     } else {
     if (!(Test-Path "$Harness/reopened.txt") -or (Get-ChildItem -Directory -Path "$Harness/tripper-update-*")) {
-        Get-Process -Name 'Update','tripper plugin manager' -ErrorAction SilentlyContinue | Format-Table Name,Id,MainWindowTitle
+        Get-Process -Name 'Update','tripper plugin manager' -ErrorAction SilentlyContinue | Where-Object {
+            $_.Path -and $_.Path.StartsWith($Harness.FullName + '\')
+        } | Format-Table Name,Id,MainWindowTitle
         Get-ChildItem "$Harness" -Recurse -File | ForEach-Object { Write-Host $_.FullName.Substring($Harness.FullName.Length) }
         throw 'No restart or incomplete cleanup.'
     }
@@ -109,7 +117,9 @@ if ($UpdateTest) {
     }
 }
 if ($Test) {
-    $Smoke = Start-Process -FilePath "$Output/tripper plugin manager.exe" -ArgumentList '--test' -Wait -PassThru
+    $Smoke = Start-Process -FilePath "$Output/tripper plugin manager.exe" -ArgumentList '--test' -WindowStyle Hidden -PassThru
+    if (!$Smoke.WaitForExit(60000)) { throw 'Windows UI check timed out.' }
+    $Smoke.Refresh()
     if ($Smoke.ExitCode -ne 0) { throw "Windows UI check failed with exit code $($Smoke.ExitCode)." }
 }
 Write-Output "$Output/tripper plugin manager.exe"

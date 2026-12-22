@@ -1,4 +1,4 @@
-# tripper plugin manager 0.2.0 · 출처와 배포 정보
+# tripper plugin manager 0.2.1 · 출처와 배포 정보
 
 ## 앱과 브랜드
 

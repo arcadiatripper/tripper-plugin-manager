@@ -17,10 +17,14 @@ import CryptoKit
         let latest=try fixture("new.json")
         let release=ManagerUpdate.verified(latest,key:publicKey)
         expect(release?.available==true && release?.bytes==1025 && release?.hash==String(repeating:"a",count:64),"manager Mac fields")
-        expect(release?.source.absoluteString=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-macOS-universal.zip","fixed manager location")
+        expect(release?.source.absoluteString=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.2/tripper-plugin-manager-0.2.2-macOS-universal.zip","fixed manager location")
         expect(ManagerUpdate.verified(latest)==nil,"reject unrelated key")
         expect(ManagerUpdate.verified(try fixture("same-version.json"),key:publicKey)?.available==true,"build update")
         expect(ManagerUpdate.verified(try fixture("current.json"),key:publicKey)?.available==false,"no repeat")
+        let previous=try fixture("previous.json")
+        expect(ManagerUpdate.verified(previous,key:publicKey,checking:true)?.available==false,"prior signed announcement")
+        expect(ManagerUpdate.verified(previous,key:publicKey)==nil,"no downgrade")
+        expect(ManagerUpdate.verified(previous,checking:true)==nil,"check requires the correct signer")
         for bad in try fixture("reject.txt").components(separatedBy:"\n"){
             expect(ManagerUpdate.verified(bad,key:publicKey)==nil,"invalid manager manifest")
         }
@@ -107,7 +111,7 @@ import CryptoKit
         try fm.createDirectory(at:bin.deletingLastPathComponent(),withIntermediateDirectories:true)
         try fm.copyItem(at:URL(fileURLWithPath:CommandLine.arguments[0]),to:bin)
         let plist=["CFBundleIdentifier":ManagerUpdate.identifier,"CFBundleExecutable":"Manager","CFBundlePackageType":"APPL",
-                   "CFBundleShortVersionString":"0.2.1","CFBundleVersion":"22"]
+                   "CFBundleShortVersionString":"0.2.2","CFBundleVersion":"23"]
         try PropertyListSerialization.data(fromPropertyList:plist,format:.xml,options:0).write(to:new.appendingPathComponent("Contents/Info.plist"))
         func run(_ tool:String,_ arguments:[String])throws{
             let cmd=Process();cmd.executableURL=URL(fileURLWithPath:tool);cmd.arguments=arguments
@@ -121,7 +125,7 @@ import CryptoKit
         defer{plan.cleanup()}
         let archive=try Sources.publish(raw,dir:plan.work,source:release!.source)
         let zip=try Data(contentsOf:archive)
-        let fixtureUpdate=ManagerUpdate(number:"0.2.1",build:22,bytes:Int64(zip.count),hash:SHA256.hash(data:zip).map{String(format:"%02x",$0)}.joined())
+        let fixtureUpdate=ManagerUpdate(number:"0.2.2",build:23,bytes:Int64(zip.count),hash:SHA256.hash(data:zip).map{String(format:"%02x",$0)}.joined())
         do{try plan.prepare(release!);expect(false,"changed ZIP accepted")}
         catch{expect(fm.fileExists(atPath:old.path),"unverified archive leaves original intact")}
         try plan.prepare(fixtureUpdate)

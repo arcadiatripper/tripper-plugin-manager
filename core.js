@@ -1,7 +1,7 @@
 // tripper plugin manager · shared metadata and comparison rules. No filesystem access.
 'use strict'
 const TPM = (() => {
-  const version='0.2.0'
+  const version='0.2.1'
   const summaries=typeof catalogKo!=='undefined'?catalogKo:typeof module!=='undefined'?require('./assets/catalog-ko.js'):{}
   // Editorial change detection only. The native download checks use SHA-256.
   function revision(p){

@@ -166,6 +166,7 @@ function managerControls(section){
     manager.applying?manager.cancelling?t('취소 중…','Cancelling…'):t('업데이트를 받는 중입니다.','Downloading the update…'):
     manager.available?pending?t('플러그인 다운로드가 끝나면 업데이트할 수 있습니다.','Wait for your plug-in downloads to finish.'):
     byteText(manager.size)+t(' · 확인 후 매니저만 다시 엽니다.',' · Only the manager restarts after confirmation.'):
+    manager.older&&!manager.checkError?t('설치된 버전이 업데이트 공지보다 최신입니다.','Your installed version is newer than the update notice.'):
     manager.version&&!manager.checkError?t('최신 버전입니다.','Up to date.'):t('이 앱의 새 버전을 확인합니다.','Check for a new version of this app.')
   let action
   if(manager.applying){

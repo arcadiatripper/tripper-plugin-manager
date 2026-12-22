@@ -81,7 +81,7 @@ function onManager(data){
   if(!manager.busy)return
   const valid=typeof data.available==='boolean'&&typeof data.version==='string'&&/^\d+\.\d+\.\d+$/.test(data.version)&&Number.isSafeInteger(data.size)&&data.size>0
   const checkError=data.error||(!valid?'signature':'')
-  manager={busy:false,applying:false,checkError,available:!checkError&&data.available,version:data.version,size:data.size}
+  manager={busy:false,applying:false,checkError,available:!checkError&&data.available,version:data.version,size:data.size,older:data.older===true}
   if(!env.test)store(managerTime(),String(checkError||manager.available?0:Date.now()))
   refreshManager()
 }
