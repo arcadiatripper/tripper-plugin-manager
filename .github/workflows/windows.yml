@@ -6,12 +6,17 @@ on:
         type: string
         description: Optional SHA-256 of the public manager ZIP for an additional desktop test
         default: ''
+      plug_ins:
+        type: choice
+        description: Optional Windows audio checks on a fresh hosted runner
+        options: ['off', 'flipper', 'catalog']
+        default: 'off'
 permissions:
   contents: read
 
 jobs:
   windows:
-    if: github.event.repository.private == false
+    if: github.event.repository.private == false && inputs.plug_ins != 'flipper' && inputs.plug_ins != 'catalog'
     runs-on: windows-2022
     timeout-minutes: 15
     env:
@@ -67,3 +72,28 @@ jobs:
         if: inputs.package_sha256 != ''
         shell: pwsh
         run: ./tests/published-windows.ps1
+
+  flipper:
+    if: github.event.repository.private == false && inputs.plug_ins == 'flipper'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: arcadiatripper/flipper-sampler
+          ref: 4a2b21317f892838e7ef2d5fd54c37079ec37c2b
+          submodules: recursive
+          path: build/source
+          persist-credentials: false
+      - name: Build the matching sampler test host
+        shell: pwsh
+        run: |
+          cmake -S build/source -B build/host -G "Visual Studio 17 2022" -A x64 -DFLIPPER_WINDOWS_LOCAL_UPGRADE=ON -DFLIPPER_MAC_LOCAL_UPGRADE=OFF -DFLIPPER_PUBLIC_UPDATES=OFF -DFLIPPER_WITH_RUBBERBAND=ON
+          if ($LASTEXITCODE -ne 0) { throw 'Host configuration failed.' }
+          cmake --build build/host --config Release --parallel 4 --target flipper_hosttest
+      - name: Use the desktop client to download flipper and play a sample in the published VST3
+        shell: pwsh
+        run: ./tests/audio/flipper.ps1

@@ -1,0 +1,22 @@
+[
+  ["flipper","arcadiatripper/flipper-sampler","flipper-0.9.0-beta-Windows-x64.zip","160ec2658cf620200409d6f6b06bedf8c6cfffb9e73739508f702af796cf82d6"],
+  ["dexed","asb2m10/dexed","Dexed-1.1.1-win.exe","e045a4fe415b6b60d096550025e06792ee932b34b9e08c8021625afb25a70a1f"],
+  ["surge","surge-synthesizer/surge","surge-xt-win64-1.3.4-setup.exe","6e221e05f29254508142b9e0ed76a85f22fa1b512501bebde571951e7eefecca"],
+  ["obxf","surge-synthesizer/ob-xf","ob-xf-Windows-v1.0.3.zip","149fda0649daf8a3aa0851801f92515f0dbf6203acf33c0edc7d3c445e80b1e7"],
+  ["magical","yokemura/magical8bitplug2","Magical8bitPlug2-win-210508.zip","6a8bc5fb0c4f623adff07be514696965a411fe3f3f62783e28d5960e5a6e64b7"],
+  ["rippler","tiagolr/ripplerx","ripplerx-win-v1.5.19.zip","517c0e99f3ff37cf7b3941ed9afbece1423a0da69d70a9dd8076a473d630a50d"],
+  ["os251","utokusa/os-251","OS-251-Windows.zip","f60d40af58cf55b2131f4d2fdfe283f1434c01a26722fc55389d4db5f7c1b6d1"],
+  ["planets","gregrecco67/audibleplanets","Audible.Planets-1.2.3a-Windows.vst3.zip","d0716cf363587b07b626270992c8e60b7bdd727290b1f9e18f52d6a54aa6f652"],
+  ["tetra","tiagolr/tetraop","tetraop-win-v1.0.3.zip","74353dc437c736b6d27f41ec03180febaa071d0ce68ba8edf7261a0c6031eb45"],
+  ["dragonfly","michaelwillis/dragonfly-reverb","dragonfly-reverb-3.2.10-win64.zip","ca5f35f9dcd9a33f06490d3c92f04061a1a798cb81257d5ca5851bdda0824c66"],
+  ["qdelay","tiagolr/qdelay","qdelay-win-v1.2.3.zip","e2589d38dc99c5e91654afd5e95feca1609532f6752c4526387f62cf36134121"],
+  ["peakeater","vvvar/peakeater","peakeater-v0.8.2-Windows-x86_64.zip","6bae14feb7ea19beed6faf4a6984168521d2deb1351db9da5c208d274254e075"],
+  ["vitalium","billydm/vitalium-verb","vitaliumverb-1.3.0-windows.zip","58a744316dcbea42d0abd7a135f5c266592bb2a39646e930e5d5b2145b001391"],
+  ["crshr","wasted-audio/wstd-crshr","wstd-crshr-v1.1.1-win64.zip","5fa9b2b867fa5293bb24cad84a4a4896ae20993fc1f4c46e3f5f8ffb13228e24"],
+  ["shaper","wolf-plugins/wolf-shaper","wolf-shaper-v1.0.2+20230515144200-windows-x64.zip","42a703a5f71b19855d9213d57f2261d2182c73c73d39730775188df3e4c47da9"],
+  ["chorus","spotlightkid/ykchorus","ykchorus-0.2.4-bin-win64.zip","caecf42b652d3cf5b15a41ce68b1de404b88dd872e4ee25696540f571e938b7e"],
+  ["haas","tetra-fox/haas-effect","haas_effect-v1.0.0-windows-amd64.zip","ab50aee35c6a354592d51133a5c6bcb2409325afd3e8755c3cac1027085720f9"],
+  ["compressor","zl-audio/zlcompressor","ZL.Compressor-0.6.1-Windows-x86-64.msi","4e6e14da03cbd4513d890fac01889982e3cd96b2cdeb73678507a09b0c463f7f"],
+  ["mod-eq","tobanteaudio/modeq","modEQ-v0.4.0-win64.zip","e9688f6eda4e7076804c3abf68184c12f4c898fd59ca1333d06a15781b4a4341"],
+  ["space","yonie/wetreverb","WetReverb-v1.3.0.zip","06118cf23aa419e85d17c5f10a13b0c91a34d4997666a364f3bd678d99d857c6"]
+]
