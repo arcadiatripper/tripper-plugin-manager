@@ -16,7 +16,13 @@ for(const p of packages){
   const modules=r.modules.slice().sort((a,b)=>a.name===b.name?a.format.localeCompare(b.format):a.name.localeCompare(b.name))
   for(const m of modules){
     assert(m.result && !m.error && p.formats.includes(m.format) && ['VST3','CLAP'].includes(m.format))
-    if(m.format==='VST3')assert(m.result.runs.length===2&&m.result.runs.every(run=>run.frames===run.hz&&run.channels===2&&Number.isFinite(run.peak)))
+    if(m.format==='VST3'){
+      const runs=m.result.runs
+      assert.deepEqual(runs.map(r=>[r.hz,r.block]),[[44100,64],[48000,512],[96000,127]])
+      assert(runs.every(run=>run.frames===run.hz&&run.channels===2&&Number.isFinite(run.peak)))
+      if(p.key!=='flipper')assert(runs.every(run=>run.peak>0),'silent module '+m.name)
+      if(m.result.kind==='effect')assert(runs.some(run=>run.delta>0),'no signal change in '+m.name)
+    }
     else assert(m.result.summary.includes('0 failed, 0 warnings, 0 skipped'))
     assert(/^[A-Za-z0-9 ._()-]{1,100}$/.test(m.name)&&/^[0-9a-f]{64}$/.test(m.sha256))
     assert(Number.isSafeInteger(m.length)&&m.length>0&&m.length<=64*1024*1024)

@@ -58,3 +58,11 @@ On a Mac with the .NET 10 SDK, `sh tools/build-windows.sh` and `sh tests/windows
 `sh tests/mac.sh --live` or `sh tests/windows.sh --live` downloads the corresponding flipper beta into temporary storage and verifies the transfer without installing it. On Windows, run `node tests/beta-files.cjs` and append `-- --live` to the managed test command. Use `.\tests\on-windows.ps1 -Release <directory>` with the manager ZIP and its official `SHA256SUMS.txt` to test the packaged app.
 
 Third-party catalog data, fonts and runtime components are described in [NOTICES](docs/NOTICES.md).
+
+### Windows audio compatibility
+
+Use the optional **Windows manager** workflow on a disposable GitHub-hosted Windows runner. Choose `catalog` to test the [pinned packages](tests/audio/pins.json) using the manager's own downloader and scanner. Choose `flipper` to exercise sample playback and project recall with the matching VST3 host.
+
+The catalog job verifies release files, extracts the packages without running setup, then loads each audio module in a separate test process. VST3 checks use generated MIDI and stereo signals at 44.1, 48 and 96 kHz. CLAP checks use the validator's basic audio tests. The separate flipper test supplies a sample to the empty sampler. No test host or plug-in is bundled with the manager.
+
+On Windows, a matching filename and length can trigger a local SHA-256 comparison against [known modules](native/windows/KnownModules.cs). The per-scan read budget for this check is 512 MiB. Other modules retain the normal version and manual matching behavior. The scanner never loads plug-in code. For release maintenance, review the generated module list with `node tests/audio/index.cjs build/audio/results.json` after generating `build/audio/packages.json` with `node tests/audio/packages.cjs`.

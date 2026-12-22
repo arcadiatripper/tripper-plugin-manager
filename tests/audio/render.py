@@ -16,7 +16,7 @@ if not module.is_relative_to(Path(os.environ["RUNNER_TEMP"]).resolve()) or modul
 instance = load_plugin(str(module))
 instrument = instance.is_instrument
 runs = []
-for rate, block in [(44100, 64), (48000, 512)]:
+for rate, block in [(44100, 64), (48000, 512), (96000, 127)]:
     if instrument:
         notes = [(bytes([0x90, key, 96]), start) for key, start in [(36, 0.05), (60, 0.24), (67, 0.41)]]
         notes += [(bytes([0x80, key, 0]), stop) for key, stop in [(36, 0.50), (60, 0.70), (67, 0.76)]]
@@ -26,7 +26,9 @@ for rate, block in [(44100, 64), (48000, 512)]:
         t = np.arange(rate, dtype=np.float32) / rate
         signal = np.stack([0.18*np.sin(2*np.pi*freq*t) for freq in (220, 331)]).astype(np.float32)
         signal[:, rate//2:] = 0
-        signal[:, rate//5] = 0.89
+        # A sub-ceiling signal passes straight through a default clipper. Exercise
+        # the clipping curve with an in-memory pulse, never routed to a device.
+        signal[:, rate//5] = 1.7 if module.stem.lower() == "peakeater" else 0.89
         original = signal.copy()
         result = instance.process(signal, sample_rate=rate, buffer_size=block, reset=True)
         delta = float(np.max(np.abs(result-original[:, :result.shape[-1]]))) if result.size else 0
@@ -35,6 +37,8 @@ for rate, block in [(44100, 64), (48000, 512)]:
     peak = float(np.max(np.abs(result)))
     if peak > 32:
         raise ValueError("unexpected peak")
+    if peak < 1e-7 and module.stem.lower() != "flipper":
+        raise ValueError("unexpected silence")
     runs.append({"hz":rate, "block":block, "channels":len(result), "frames":result.shape[-1],
                  "peak":round(peak, 7), "delta":None if delta is None else round(delta, 7)})
 print("AUDIO_RESULT " + json.dumps({"kind":"instrument" if instrument else "effect", "runs":runs}), flush=True)

@@ -225,8 +225,13 @@ function activity(same=false){
     help.append(el('summary','',t('설치와 재스캔 안내','Installation and scanning')),
       hint(t('DAW에서 프로젝트를 저장하고 종료한 뒤 제작자의 설치 설명을 따라 주세요. 운영체제가 신뢰할 수 없는 파일이라고 경고하면 실행을 멈추고 배포처를 확인하세요.','Save your session and close your DAW. Follow the publisher’s instructions. If the OS warns that a file is untrusted, stop and check its source.')),
       hint(env.os==='mac'?t('DMG는 마운트 후 내부 설명을 확인하고, ZIP은 먼저 압축을 풀어 주세요. AU와 VST3는 서로 다른 폴더를 사용합니다.','Open DMG images to see their contents or extract ZIP archives. AU and VST3 use separate folders.'):
-        t('ZIP은 먼저 압축을 풀어 주세요. VST3와 CLAP은 각 형식의 표준 폴더에 설치하거나 추가 검색 폴더를 등록하세요.','Extract ZIP archives first. Install VST3 and CLAP in their standard folders or add your custom folders.')),
+        t('ZIP은 먼저 압축을 풀고 설치 프로그램이나 설명서가 있는지 확인하세요. 직접 복사하는 방식이면 .vst3 폴더 전체 또는 .clap 파일을 형식에 맞는 폴더에 넣어 주세요.','Extract the ZIP and look for a setup program or instructions. For manual installs, copy the complete .vst3 bundle or .clap file into the matching folder.')),
       hint(t('앱에서 버전을 다시 확인한 뒤 DAW의 플러그인 목록도 갱신해 주세요.','Check the version here, then refresh the plugin list in your DAW.')))
+    if(env.os==='win'){
+      const paths=env.standard.filter(path=>/\\(VST3|CLAP)$/i.test(path))
+      if(paths.length)help.append(hint(t('이 기기의 VST3 · CLAP 기본 검색 경로','Standard VST3 and CLAP folders on this PC')),...paths.map(path=>el('p','path',path)))
+      help.append(button(t('검색 폴더 설정','Configure scan folders'),()=>settings('paths'),'link'))
+    }
     done.append(help)
     const scan=button(scanning?t('스캔 중…','Scanning…'):t('설치 후 다시 스캔','Rescan after installation'),()=>{
       closePanel();go('mine');send('scan')
@@ -240,8 +245,9 @@ function activity(same=false){
       if(show.disabled)label(show,t('저장 위치가 변경되었습니다.','Download folder changed.'))
       details.append(el('summary','',t('파일 정보 · SHA-256','File info · SHA-256')),el('p','path',item.folder||env.download),el('p','hash',item.hash))
       const plugin=groupsByID.get(item.product)
-      const seen=plugin?.installs?.filter(i=>TPM.cmp(i.version,item.version)===0).map(i=>i.format)||[]
-      const labelText=seen.length?t('설치 확인 · ','Installed · ')+TPM.unique(seen).join(' / '):t('설치 미확인','Not detected')
+      const seen=plugin?.installs?.filter(i=>TPM.cmp(i.version,item.version)===0)||[]
+      const labelText=seen.length?t('설치 확인 · ','Installed · ')+TPM.unique(seen.map(i=>i.format)).join(' / '):t('설치 미확인','Not detected')
+      if(seen.length)details.append(hint(t('같은 버전으로 감지한 모듈','Modules detected at this version')),...TPM.unique(seen.map(i=>i.name+' · '+i.format)).map(name=>el('p','path',name)))
       const status=el('p','muted'+(seen.length?' positive':''),labelText)
       card.append(line(item.name+'  '+versionText(item.version),show,dateText(item.date)+'  ·  '+byteText(item.bytes)),status,el('p','path',item.file),details)
       done.append(card)

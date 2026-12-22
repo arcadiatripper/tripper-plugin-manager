@@ -226,11 +226,14 @@ const TPM = (() => {
   }
   function duplicateInstalls(p){
     // Suites can ship several distinct modules in each format, e.g. Surge XT + Effects.
-    const seen=new Set()
+    const seen=new Map()
     for(const item of p.installs){
-      const key=item.format+'|'+normalized(item.name)
-      if(seen.has(key))return true
-      seen.add(key)
+      const format=item.format, name=normalized(item.name)
+      const group=seen.get(format)
+      // Distinct names alone are insufficient to suppress a warning for manual links.
+      if(group&&(!item.matchedPackage||!group.verified||group.names.has(name)))return true
+      if(group)group.names.add(name)
+      else seen.set(format,{verified:item.matchedPackage,names:new Set([name])})
     }
     return false
   }
@@ -319,7 +322,7 @@ const TPM = (() => {
       p.state=state(p,env)
       p.descriptionKo=p.id===ids.grain?'녹음한 소리를 잘라 패드에 나누거나 건반으로 연주해 보세요. 다섯 가지 엔진 어디서든 Repitch, Stretch, Grain을 쓰고 이펙트를 걸어 다시 녹음할 수 있습니다.':summary(p)
       p.formats=unique([...p.files.flatMap(f=>f.formats),...Object.values(p.planned||{}).flat()])
-      p.key=clean([p.name,p.author,p.type,...p.tags,p.local?'':'open source',aliases[p.id],p.license,p.description,p.descriptionKo,...p.formats,...p.installs.map(x=>x.format)].join(' '))
+      p.key=clean([p.name,p.author,...p.installs.map(x=>x.name),p.type,...p.tags,p.local?'':'open source',aliases[p.id],p.license,p.description,p.descriptionKo,...p.formats,...p.installs.map(x=>x.format)].join(' '))
     }
     return out
   }
@@ -331,9 +334,10 @@ const TPM = (() => {
     return clean(s).replace(/오픈\s*소스/g,'open source').replace(/가상\s*악기/g,'instrument').split(' ').flatMap(w=>has(korean,w)?korean[w].split(' '):[w]).filter(Boolean)
   }
   function csv(products){
-    const data=[['Product','Publisher','Format','Version','Scope','Latest','Source']]
+    const data=[['Product','Publisher','Format','Version','Scope','Latest','Source','Module','File version','Release match']]
     for(const p of products)for(const i of p.installs){
-      data.push([p.name,p.author||i.author,i.format,i.version,i.location,p.version,p.official?'GitHub':p.local||p.pending?'':'Open Audio Stack'])
+      data.push([p.name,p.author||i.author,i.format,i.version,i.location,p.version,p.official?'GitHub':p.local||p.pending?'':'Open Audio Stack',
+        i.name,i.matchedPackage?i.fileVersion:i.version,i.matchedPackage?'SHA-256':''])
     }
     function cell(value){
       let s=String(value||'').replace(/[\r\n\t]/g,' ')

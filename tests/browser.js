@@ -281,6 +281,7 @@ try{
  receive('download',{id:job.id,name:windowsFixture?'fixture.exe':'fixture.dmg',bytes:job.file.size,hash:job.file.hash})
  check(activeJob!==job&&prefs.history.length===1,'next')
  check(modalText('설치와 재스캔 안내'),'installation guide')
+ if(windowsFixture)check(modalText('.vst3 폴더 전체')&&modalText('검색 폴더 설정')&&modalText(env.standard[0]),'show complete bundle and real scan paths')
  const scanCount=()=>messages.filter(m=>m.cmd==='scan').length
  const earlier=scanCount()
  revealPackage(prefs.history[0])
@@ -310,6 +311,7 @@ try{
  check(modalText('설치 미확인'),'recheck before marking installed')
  receive('inventory',{items:inventoryFixture.map(i=>i.name==='Surge XT'?{...i,version:feeds.surge.version}:i),warnings:[]})
  check(modalText('설치 확인 · CLAP'),'installed after re-scan')
+ check(modalText('Surge XT · CLAP'),'show detected module and format')
  receive('inventory',{items:inventoryFixture,warnings:[]})
  const latest=messages.filter(m=>m.cmd==='save').at(-1)
  check(readPrefs(latest.prefs).history.length===1,'prefs roundtrip')

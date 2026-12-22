@@ -128,7 +128,7 @@ function pathSettings(body){
       note.append(hint(w==='limit'?t('검색 한도에 도달했습니다. 더 작은 폴더를 선택해 주세요.','Scan limit reached. Choose a smaller folder.'):t('읽을 수 없는 위치 · ','Could not read · ')+w))
   }
   const exportBox=box(t('설치 목록','Installation inventory'),body)
-  exportBox.append(hint(t('이름, 제작자, 형식, 버전, 설치 범위, 배포 버전을 저장합니다. 개인 폴더 경로는 제외합니다.','Includes product, maker, format, version, scope and release. Personal folder paths are excluded.')))
+  exportBox.append(hint(t('제품과 모듈 이름, 제작자, 형식, 설치 범위와 버전을 저장합니다. 배포본과 일치하면 파일에 적힌 버전도 따로 표시합니다. 개인 폴더 경로는 제외합니다.','Includes product and module names, publisher, format, scope and versions. Release matches also show the original file version. Personal paths are excluded.')))
   const csv=button(t('CSV로 저장','Save CSV'),exportCSV);csv.disabled=!installed?.length
   exportBox.append(csv)
 }
