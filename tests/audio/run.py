@@ -23,8 +23,8 @@ helpers = {
                     "79b69b9b1fcd98f42ccd4b245efdf6a03bcfb674ba6af482f5a46891c9ed4d14"),
     "lessmsi": ("activescott/lessmsi/releases/download/v2.12.14/lessmsi-v2.12.14.zip",
                 "450e99a0b081f12385a4543fbb3a59a2410822fee88979a7f59ced2cf52f823e"),
-    "clap-validator": ("free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-windows.zip",
-                       "d935c3af0a45c3911ea2e900f4aa5d6709dac82bb485f0c4ce28648ab2cd0c10")
+    "pluginval": ("Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip",
+                  "c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab")
 }
 
 
@@ -92,17 +92,12 @@ def extract(file, target):
 
 
 def process_module(path):
-    if path.suffix.lower() == ".clap":
-        output = execute([tools["clap-validator"], "validate", "--include", "process-audio-basic", path], timeout=60)
-        log = re.sub(r"\x1b\[[0-9;]*m", "", output)
-        if not re.search(r"[1-9]\d* passed, 0 failed, \d+ warnings?, 0 skipped", log, re.I):
-            raise ValueError("CLAP processing unconfirmed " + clean(log))
-        return {"kind": "CLAP", "summary":clean(log).split("└──")[-1].strip()}
-    output = execute([sys.executable, "-I", render, module_binary(path)], timeout=40)
-    results = [json.loads(line[13:]) for line in output.splitlines() if line.startswith("AUDIO_RESULT ")]
-    if len(results) != 1:
-        raise ValueError("No VST3 result " + clean(output))
-    return results[0]
+    log = execute([tools["pluginval"], "--strictness-level", "3", "--skip-gui-tests",
+                   "--sample-rates", "44100,48000", "--block-sizes", "64,512",
+                   "--random-seed", "23", "--verbose", "--validate", path], timeout=55)
+    if "audio processing" not in log.lower():
+        raise ValueError("No audio test record " + clean(log))
+    return {"kind":"pluginval", "audio":True, "summary":clean(log)}
 
 
 tools = {name: helper(name) for name in helpers}
@@ -124,13 +119,15 @@ for p in packages:
         scan = json.loads(execute([client, "scan", target]))
         row["warnings"] = scan["warnings"]
         for item in scan["items"]:
-            if item["format"] not in ("VST3","CLAP"):
+            if item["format"] not in ("VST3","VST"):
                 continue
             module = {k:item.get(k) for k in ["name", "format", "author", "version","packageId","packageVersion"]}
             row["modules"].append(module)
             file = Path(item["path"]).resolve(strict=True)
-            if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap"):
+            if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".dll"):
                 raise ValueError("wrong module path")
+            if item["format"] not in p["formats"]:
+                raise ValueError("unexpected format in this package")
             module["path"] = file.relative_to(target).as_posix()
             module["directory"] = file.is_dir()
             binary = module_binary(file)
@@ -145,7 +142,7 @@ for p in packages:
                     if match:
                         module["bundle"+field] = match.group(1)
         if not row["modules"]:
-            raise ValueError("no VST3/CLAP inventory entries")
+            raise ValueError("no VST3/VST2 inventory entries")
         print("STAGED",key,",".join(x["name"] for x in row["modules"]),flush=True)
     except Exception as error:
         row["error"] = clean(error)
