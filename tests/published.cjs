@@ -30,7 +30,7 @@ if(!windows){
   assert.deepEqual(fs.readFileSync(path.join(resources,'core.js')),fs.readFileSync(path.join(root,'core.js')))
   const catalog=fs.readFileSync(path.join(resources,'assets','catalog.js'),'utf8')
   const b=JSON.parse(catalog.trim().replace(/^const bundled=/,'').replace(/;$/,''))
-  const env={os:'mac',arch:'arm64',system:'15.0'}
+  const env={os:'mac',arch:process.arch,system:'15.0'}
   const products=T.catalogWithLocal(b.oas,b,[],{},env)
   const fallback=['dexed','surge'].map(id=>{
     const file=T.packagesFor(products.find(p=>p.id===T.ids[id]),env)[0]
