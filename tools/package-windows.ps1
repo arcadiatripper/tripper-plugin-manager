@@ -26,7 +26,7 @@ $Files=@(
 if (@(Get-ChildItem -LiteralPath $Build -Recurse -Force -File).Count -ne $Files.Count) {
     throw 'Unexpected Windows application contents.'
 }
-$Stamp=[DateTimeOffset]::FromUnixTimeSeconds([long](git log -1 --format=%ct -- native/windows docs assets '*.js' index.html style.css))
+$Stamp=[DateTimeOffset]::FromUnixTimeSeconds([long](git log -1 --format=%ct -- native/windows docs/START.md docs/NOTICES.md assets '*.js' index.html style.css))
 $Directory=(New-Item -ItemType Directory -Path $Destination -Force).FullName
 $Output=Join-Path $Directory "$Base.zip"
 $Contents=[ordered]@{}

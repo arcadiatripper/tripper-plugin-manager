@@ -9,3 +9,23 @@ Manager updates have their own signed release record. The flipper beta files and
 5. The app requests the signed record on the chosen schedule or when asked. A user must confirm replacement. Test failure and cancellation on disposable copies. Keep a link to the official downloads for computers where the app cannot be replaced in place.
 
 The signed UTF-8 payload is `tripper-manager-v1|VERSION|BUILD|MAC_BYTES|MAC_SHA256|WIN_BYTES|WIN_SHA256`. It contains no URLs or commands. The JSON envelope holds the payload as `release` and the Base64-encoded P-256/SHA-256 signature in IEEE P1363 format as `signature`. A lost key requires manual redistribution with a new trust anchor.
+
+## Publishing the announcement from the signing Mac
+
+For 0.2.1 (build 22) the tested archives are pinned in [tools/releases/0.2.1.sha256](../tools/releases/0.2.1.sha256). The GitHub release and the signed in-app notice are separate. The previous record stays in place until the signing step succeeds. A manual 0.2.1 installation can safely read that older announcement.
+
+Use a current checkout of `main`, Node.js 20 or later and GitHub CLI signed in to the release repository. Run the first two commands to verify both published downloads and the existing announcement. Run the final command when ready to announce the update. Replace the example path with the existing owner-only P-256 key file outside the repository. Keep private keys off GitHub and out of chat.
+
+```sh
+git pull --ff-only
+node tools/announce-update.cjs --check
+node tools/announce-update.cjs --publish "/private/path/key.pem"
+```
+
+The helper downloads both ZIPs and SHA256SUMS.txt, matches them to the checked-in hashes, verifies the previous record and runs the existing local signer. It updates only `manager-update.json` on main, then reads it back. A changed record or a build conflict stops publication. A repeat of the same release is a no-op. Public caches may take a few minutes to refresh.
+
+On Windows 0.2.0 the affected TLS defaults can prevent retrieval of the announcement itself. Use a new folder for a manual upgrade. To test the notice on a disposable 0.2.0 copy, close the running manager and copy the 0.2.1 `tripper plugin manager.exe.config` beside the old executable in the test folder. Check under **Settings → Updates** and confirm that the offered version and download size match before accepting. Keep Windows launch confirmation enabled.
+
+## Packaging and testing
+
+Run `./tools/build-windows.ps1 -Test -UpdateTest` followed by `./tools/package-windows.ps1 -Destination release` in PowerShell 7. This produces the flat list of ZIP entries expected by the previous Windows updater. The Mac manager workflow builds and checks a Universal ZIP. Pin the verified final SHA256SUMS.txt in `tools/releases/VERSION.sha256` before announcing a release. Run each platform workflow with its `package_sha256` input to exercise the actual published archives. Use `node tests/announcement.cjs` for local checks that do not publish anything.

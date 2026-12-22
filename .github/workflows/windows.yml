@@ -29,6 +29,8 @@ jobs:
         run: |
           node tests/core.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Catalog tests failed' }
+          node tests/announcement.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Release record tests failed' }
           node tests/beta-files.cjs
       - name: Compile the desktop application and exercise a signed update in an isolated folder
         shell: pwsh
