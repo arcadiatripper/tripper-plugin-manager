@@ -1,0 +1,3 @@
+# CPython 3.12 x64 on the disposable Windows runner.
+numpy==2.2.6 --hash=sha256:c1f9540be57940698ed329904db803cf7a402f3fc200bfe599334c9bd84a40b2
+pedalboard==0.9.26 --hash=sha256:816b7063d3befb00263bfee7656932ee5f51788c586d5184d4d61f7a85f61aea

@@ -1,0 +1,151 @@
+"""Read-only catalog acceptance on a fresh GitHub-hosted Windows runner.
+The manager downloads and inventories. Only the test hosts process audio.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+if sys.platform != "win32" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+    raise SystemExit("This check runs only in a disposable hosted Windows job.")
+
+lab = Path(tempfile.mkdtemp(prefix="tpm-", dir=os.environ["RUNNER_TEMP"])).resolve()
+client = Path("build/audio/client.exe").resolve(strict=True)
+render = Path(__file__).with_name("render.py").resolve(strict=True)
+packages = json.loads(Path("build/audio/packages.json").read_text(encoding="utf-8"))
+helpers = {
+    "innoextract": ("dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip",
+                    "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065"),
+    "lessmsi": ("activescott/lessmsi/releases/download/v2.12.14/lessmsi-v2.12.14.zip",
+                "450e99a0b081f12385a4543fbb3a59a2410822fee88979a7f59ced2cf52f823e"),
+    "clap-validator": ("free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-windows.zip",
+                       "d935c3af0a45c3911ea2e900f4aa5d6709dac82bb485f0c4ce28648ab2cd0c10")
+}
+
+
+def clean(text):
+    return re.sub(r"\s+", " ", str(text)).replace("::", " ").replace(str(lab), "<lab>").strip()[-380:]
+
+
+def execute(command, timeout=80):
+    result = subprocess.run(command, cwd=lab, timeout=timeout, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            encoding="utf-8-sig", errors="replace", stdin=subprocess.DEVNULL)
+    if result.returncode != 0:
+        raise ValueError(f"{Path(command[0]).name} exit {result.returncode} {clean(result.stdout)}")
+    return result.stdout
+
+
+def verify(file, digest):
+    with file.open("rb") as handle:
+        if hashlib.file_digest(handle, "sha256").hexdigest() != digest:
+            raise ValueError("hash mismatch")
+
+
+def unzip(file, target):
+    with zipfile.ZipFile(file) as z:
+        if len(z.infolist()) > 8000 or sum(i.file_size for i in z.infolist()) > 900_000_000:
+            raise ValueError("unexpected archive size")
+        for item in z.infolist():
+            name = item.filename
+            if ":" in name or not (target / name).resolve().is_relative_to(target):
+                raise ValueError("unexpected archive path")
+        z.extractall(target)
+
+
+def helper(name):
+    url, digest = helpers[name]
+    file = lab / (name + ".zip")
+    execute(["curl.exe", "-fsSL", "--retry", "2", "https://github.com/" + url, "-o", file])
+    verify(file, digest)
+    unzip(file, lab / name)
+    return (lab / name / (name + ".exe")).resolve(strict=True)
+
+
+def extract(file, target):
+    target.mkdir()
+    if file.suffix.lower() == ".zip":
+        unzip(file, target)
+    elif file.suffix.lower() == ".msi":
+        execute([tools["lessmsi"], "x", file, str(target) + "\\"])
+    elif file.suffix.lower() == ".exe":
+        execute([tools["innoextract"], "--extract", "--silent", "--output-dir", target, file])
+    else:
+        raise ValueError("unsupported archive")
+
+
+def process_module(path):
+    if path.suffix.lower() == ".clap":
+        output = execute([tools["clap-validator"], "validate", "--include", "process-audio-basic", path], timeout=60)
+        log = re.sub(r"\x1b\[[0-9;]*m", "", output)
+        if not re.search(r"process-audio-basic|[1-9]\d* tests? passed", log, re.I):
+            raise ValueError("CLAP processing unconfirmed " + clean(log))
+        return {"kind": "CLAP", "summary":clean(log)}
+    output = execute([sys.executable, "-I", render, path], timeout=40)
+    results = [json.loads(line[13:]) for line in output.splitlines() if line.startswith("AUDIO_RESULT ")]
+    if len(results) != 1:
+        raise ValueError("No VST3 result " + clean(output))
+    return results[0]
+
+
+tools = {name: helper(name) for name in helpers}
+rows = []
+for p in packages:
+    key = p["key"]
+    row = {"key":key, "id":p["id"], "product":p["product"], "version":p["version"], "bytes":p["size"], "modules":[]}
+    rows.append(row)
+    try:
+        dest = lab / key
+        result = execute([client, "get", p["url"], str(p["size"]), p["hash"], dest], timeout=150)
+        if not json.loads(result)["marked"]:
+            raise ValueError("missing internet marker")
+        asset = dest / p["name"]
+        verify(asset, p["hash"])
+        row["verified"] = True
+        target = dest / "plug-ins"
+        extract(asset, target)
+        scan = json.loads(execute([client, "scan", target]))
+        row["warnings"] = scan["warnings"]
+        for item in scan["items"]:
+            if item["format"] not in ("VST3","CLAP"):
+                continue
+            module = {k:item[k] for k in ["name", "format", "author", "version"]}
+            row["modules"].append(module)
+            file = Path(item["path"]).resolve(strict=True)
+            if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap"):
+                raise ValueError("wrong module path")
+            module["path"] = file.relative_to(target).as_posix()
+        if not row["modules"]:
+            raise ValueError("no VST3/CLAP inventory entries")
+        print("STAGED",key,",".join(x["name"] for x in row["modules"]),flush=True)
+    except Exception as error:
+        row["error"] = clean(error)
+        print("STAGE ERROR",key,row["error"],flush=True)
+
+# Never run a downloaded installer. Use a new process for each verified audio module.
+for row in rows:
+    if row.get("error"):
+        continue
+    for module in row["modules"]:
+        path = lab / row["key"] / "plug-ins" / module.pop("path")
+        try:
+            result = process_module(path)
+            module["result"] = result
+            peaks = [r["peak"] for r in result.get("runs",[])]
+            print("PROCESSED",row["key"],module["name"],module["format"],module["version"],result["kind"],peaks,flush=True)
+        except Exception as error:
+            module["error"] = clean(error)
+            print("HOST ERROR",row["key"],module["name"],module["error"],flush=True)
+
+out = Path("build/audio/results.json")
+out.write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")
+count = sum(row.get("verified",False) for row in rows)
+processed = sum("result" in m for row in rows for m in row["modules"])
+total = sum(len(row["modules"]) for row in rows)
+print(f"RESULT {count}/{len(rows)} verified downloads, {processed}/{total} processed modules")
+if count != len(rows) or processed != total or any(r.get("error") for r in rows):
+    raise SystemExit(1)
