@@ -11,7 +11,7 @@ const source=name=>fs.readFileSync(path.join(root,name),'utf8')
 const version=require('../core.js').version
 const build=Number(/CurrentBuild = (\d+);/.exec(source('native/windows/ManagerUpdate.cs'))[1])
 assert(source('native/windows/Program.cs').includes('AssemblyFileVersion("'+version+'.'+build+'")'))
-assert.equal(Number(/currentBuild = (\d+)\s*$/.exec(source('native/mac/ManagerUpdate.swift').split('static let feed')[0])[1]),build)
+assert.equal(Number(/static let currentBuild = (\d+)\s*$/m.exec(source('native/mac/ManagerUpdate.swift'))[1]),build)
 assert(source('tools/build-mac.sh').includes('<key>CFBundleVersion</key><string>'+build+'</string>'))
 const currentPin=path.join(pins,version+'-'+build+'.sha256')
 if(fs.existsSync(currentPin)){

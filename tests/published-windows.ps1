@@ -1,24 +1,29 @@
 # Run with the public Windows ZIP and SHA256SUMS.txt in build/published.
 [CmdletBinding()]
-param([string]$Candidate,[string]$Build22)
+param([string]$Candidate,[string]$Previous)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $InputsForTest = @()
 $AppArguments = @()
 $Folder = 'published'
-if ($Build22 -and !$Candidate) {throw 'Supply the candidate release directory first.'}
+if ($Previous -and !$Candidate) {throw 'Supply the candidate release directory first.'}
 if ($Candidate) {
     $InputsForTest = @('--staged',(Resolve-Path -LiteralPath $Candidate).Path)
     $Folder = 'staged-21'
-    if ($Build22) {
-        $InputsForTest += (Resolve-Path -LiteralPath $Build22).Path
-        $Folder = 'staged-22'
+    if ($Previous) {
+        $InputsForTest += (Resolve-Path -LiteralPath $Previous).Path
     }
     $AppArguments = $InputsForTest
 }
-node tests/published.cjs @InputsForTest
+$Prepared = @(node tests/published.cjs @InputsForTest)
 if ($LASTEXITCODE -ne 0) { throw 'Previous client inputs failed.' }
+$Prepared | Write-Output
+if ($Candidate) {
+    $PreviousInfo = @($Prepared | Where-Object { $_ -match '^Previous build (21|22|23)$' })
+    if ($PreviousInfo.Count -ne 1) {throw 'Unknown previous build.'}
+    $Folder = 'staged-' + $PreviousInfo[0].Split(' ')[2]
+}
 $Out = Join-Path $PWD "build/$Folder"
 $Old = Join-Path $Out 'previous'
 $Sdk = dotnet --list-sdks | Select-Object -Last 1

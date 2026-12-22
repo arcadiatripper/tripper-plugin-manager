@@ -45,10 +45,11 @@ For a local 0.2.1 trial, keep both ZIPs and SHA256SUMS.txt for build 22 in `rele
 
 ```powershell
 ./tests/published-windows.ps1 -Candidate release/build-24
-./tests/published-windows.ps1 -Candidate release/build-24 -Build22 release
+./tests/published-windows.ps1 -Candidate release/build-24 -Previous release
+./tests/published-windows.ps1 -Candidate release/build-24 -Previous release/build-23
 ./tests/on-windows.ps1 -Release release/build-24 -Live
 ```
 
-The first two trials use temporary test signatures and simulate cancelling the final launch. They compare every installed runtime file and verify rollback. The last command starts a separate copy in test mode. These checks never approve an operating system prompt or change an existing installation.
+The first three trials use temporary test signatures and simulate cancelling the final launch. The third is optional and requires the build 23 test archives. They compare every installed runtime file and verify rollback. The last command starts a separate copy in test mode. These checks never approve an operating system prompt or change an existing installation.
 
 Run `./tools/build-windows.ps1 -Test -UpdateTest` followed by `./tools/package-windows.ps1 -Destination release/build-24` in PowerShell 7. Use a new directory per build to retain old ZIPs. The archive uses the flat list of entries expected by the previous Windows updater. The Mac manager workflow builds and checks a Universal ZIP. Use the optional `intel=true` workflow input for Intel hardware. Pin the verified final SHA256SUMS.txt in both `tools/releases/VERSION-BUILD.sha256` and `tools/releases/VERSION.sha256` before announcing a release. Run each platform workflow with its `package_sha256` input to exercise the actual published archives. Use `node tests/announcement.cjs` for local checks that do not publish anything.

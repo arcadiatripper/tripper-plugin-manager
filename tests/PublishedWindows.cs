@@ -63,7 +63,7 @@ internal static class PublishedWindows {
         bool staged=args.Length!=0,same=args.Length==3;
         if(staged){
             Check((args.Length==2||same)&&args[0]=="--staged","trial arguments");
-            Root=Path.Combine("build",same?"staged-22":"staged-21");
+            Root=Path.Combine("build","staged-"+ManagerUpdate.CurrentBuild);
         }
         var old=same?Trial(File.ReadAllText(Path.Combine(Root,"prior.txt"))):
             ManagerUpdate.Verified(File.ReadAllText(Path.Combine(Root,"previous","manager-update.json")));
