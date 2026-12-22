@@ -65,8 +65,9 @@ function run(args){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tripper-release-'))
   try {
     const expected=read(path.join(__dirname,'releases',version+'.sha256'))
-    const release=JSON.parse(gh(['release','view','v'+version,'--repo','github.com/'+repo,'--json','isDraft,isPrerelease,tagName']))
-    assert(release.tagName==='v'+version && !release.isDraft && !release.isPrerelease,'Publish a stable release first')
+    // The 0.2.x manager channel uses public GitHub pre-releases with exact version tags.
+    const release=JSON.parse(gh(['release','view','v'+version,'--repo','github.com/'+repo,'--json','isDraft,tagName']))
+    assert(release.tagName==='v'+version && release.isDraft===false,'Publish the versioned release first')
     gh(['release','download','v'+version,'--repo','github.com/'+repo,'--dir',dir,...[...archives,sums].flatMap(name=>['--pattern',name])])
     const next=payload(dir,expected)
     console.log('Verified GitHub release archives',next)

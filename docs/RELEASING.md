@@ -12,7 +12,7 @@ The signed UTF-8 payload is `tripper-manager-v1|VERSION|BUILD|MAC_BYTES|MAC_SHA2
 
 ## Publishing the announcement from the signing Mac
 
-For 0.2.1 (build 22) the tested archives are pinned in [tools/releases/0.2.1.sha256](../tools/releases/0.2.1.sha256). The GitHub release and the signed in-app notice are separate. The previous record stays in place until the signing step succeeds. A manual 0.2.1 installation can safely read that older announcement.
+For 0.2.1 (build 22) the tested archives are pinned in [tools/releases/0.2.1.sha256](../tools/releases/0.2.1.sha256). The manager uses the exact public tag, including for GitHub pre-releases. The GitHub release and the signed in-app notice are separate. The previous record stays in place until the signing step succeeds. A manual 0.2.1 installation can safely read that older announcement.
 
 Use a current checkout of `main`, Node.js 20 or later and GitHub CLI signed in to the release repository. Run the first two commands to verify both published downloads and the existing announcement. Run the final command when ready to announce the update. Replace the example path with the existing owner-only P-256 key file outside the repository. Keep private keys off GitHub and out of chat.
 
