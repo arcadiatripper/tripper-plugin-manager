@@ -11,6 +11,19 @@ internal static class LabClient {
     internal static int Main(string[] args){
         Console.OutputEncoding=new UTF8Encoding(false);
         var json=new JavaScriptSerializer();
+        if(args.Length==2 && args[0]=="names"){
+            var files=json.Deserialize<string[][]>(File.ReadAllText(args[1]));
+            int bad=0;
+            foreach(var pair in files){
+                if(Sources.FileName(new Uri(pair[0]))!=pair[1]){
+                    Console.Error.WriteLine("Unexpected Windows file name: "+pair[1]);
+                    bad++;
+                }
+            }
+            if(bad!=0 || files.Length==0)return 6;
+            Console.WriteLine("PASS {0} Windows download names agree with the desktop client",files.Length);
+            return 0;
+        }
         if(args.Length==2 && args[0]=="scan"){
             var inventory=new Inventory();
             var dirs=new[]{Path.GetFullPath(args[1])};

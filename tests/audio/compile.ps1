@@ -15,3 +15,5 @@ $Exe = Join-Path $PWD 'build/audio/client.exe'
 & dotnet $Compiler /nologo /noconfig /nostdlib /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$Exe" @Refs @Files
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the Windows audio test client.' }
 Copy-Item -LiteralPath 'native/windows/tripper plugin manager.exe.config' -Destination "$Exe.config"
+& $Exe names build/audio/names.json
+if ($LASTEXITCODE -ne 0) { throw 'Windows and UI package names disagree.' }

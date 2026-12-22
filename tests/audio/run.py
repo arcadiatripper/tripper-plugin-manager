@@ -19,8 +19,8 @@ client = Path("build/audio/client.exe").resolve(strict=True)
 render = Path(__file__).with_name("render.py").resolve(strict=True)
 packages = json.loads(Path("build/audio/packages.json").read_text(encoding="utf-8"))
 helpers = {
-    "innoextract": ("dscharrer/innoextract/releases/download/1.9/innoextract-1.9-windows.zip",
-                    "6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065"),
+    "innoextract": ("UserUnknownFactor/innoextract_win/releases/download/670/innoextract670.zip",
+                    "79b69b9b1fcd98f42ccd4b245efdf6a03bcfb674ba6af482f5a46891c9ed4d14"),
     "lessmsi": ("activescott/lessmsi/releases/download/v2.12.14/lessmsi-v2.12.14.zip",
                 "450e99a0b081f12385a4543fbb3a59a2410822fee88979a7f59ced2cf52f823e"),
     "clap-validator": ("free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-windows.zip",
@@ -70,6 +70,9 @@ def extract(file, target):
     target.mkdir()
     if file.suffix.lower() == ".zip":
         unzip(file, target)
+        # The pinned OS-251 ZIP contains an Inno installer, not a bare module.
+        if file.name == "OS-251-Windows.zip":
+            extract(target / "OS-251-Windows.exe", target / "payload")
     elif file.suffix.lower() == ".msi":
         execute([tools["lessmsi"], "x", file, str(target) + "\\"])
     elif file.suffix.lower() == ".exe":
@@ -82,9 +85,14 @@ def process_module(path):
     if path.suffix.lower() == ".clap":
         output = execute([tools["clap-validator"], "validate", "--include", "process-audio-basic", path], timeout=60)
         log = re.sub(r"\x1b\[[0-9;]*m", "", output)
-        if not re.search(r"process-audio-basic|[1-9]\d* tests? passed", log, re.I):
+        if not re.search(r"[1-9]\d* passed, 0 failed, \d+ warnings?, 0 skipped", log, re.I):
             raise ValueError("CLAP processing unconfirmed " + clean(log))
-        return {"kind": "CLAP", "summary":clean(log)}
+        return {"kind": "CLAP", "summary":clean(log).split("└──")[-1].strip()}
+    # Pedalboard on Windows needs the actual module inside a VST3 bundle.
+    if path.is_dir():
+        path = (path / "Contents" / "x86_64-win" / path.name).resolve(strict=True)
+        if not path.is_relative_to(lab):
+            raise ValueError("unexpected VST3 module")
     output = execute([sys.executable, "-I", render, path], timeout=40)
     results = [json.loads(line[13:]) for line in output.splitlines() if line.startswith("AUDIO_RESULT ")]
     if len(results) != 1:
@@ -119,6 +127,14 @@ for p in packages:
             if not file.is_relative_to(target) or file.suffix.lower() not in (".vst3", ".clap"):
                 raise ValueError("wrong module path")
             module["path"] = file.relative_to(target).as_posix()
+            module["bundle"] = file.is_dir()
+            info = file / "Contents" / "Resources" / "moduleinfo.json"
+            if info.is_file() and info.stat().st_size < 512000:
+                text = info.read_text(encoding="utf-8-sig", errors="replace")
+                for field in ("Version","Vendor"):
+                    match = re.search(r'"'+field+r'"\s*:\s*"([^"\n]{1,120})"', text)
+                    if match:
+                        module["bundle"+field] = match.group(1)
         if not row["modules"]:
             raise ValueError("no VST3/CLAP inventory entries")
         print("STAGED",key,",".join(x["name"] for x in row["modules"]),flush=True)

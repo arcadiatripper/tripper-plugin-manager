@@ -18,4 +18,6 @@ assert.equal(new Set(entries.map(x=>x.key)).size,entries.length)
 const dir='build/audio'
 fs.mkdirSync(dir,{recursive:true})
 fs.writeFileSync(path.join(dir,'packages.json'),JSON.stringify(entries,null,2))
+const offered=catalog.flatMap(p=>app.packagesFor(p,env).map(f=>[f.url,app.githubFile(f.url)]))
+fs.writeFileSync(path.join(dir,'names.json'),JSON.stringify(offered))
 console.log('PASS selected',entries.length,'Windows packages,',entries.reduce((n,f)=>n+f.size,0),'bytes')
