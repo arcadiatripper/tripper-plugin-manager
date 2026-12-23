@@ -26,7 +26,7 @@ namespace Tripper {
                 if(args[0]=="first"){
                     if(Directory.Exists(profile))return 2;
                     Directory.CreateDirectory(profile);
-                    var prior=new Settings{prefs="{\"language\":\"ko\",\"frequency\":\"manual\",\"theme\":\"light\"}",width=800,height=560};
+                    var prior=new Settings{prefs="{\"language\":\"ko\",\"frequency\":\"manual\",\"theme\":\"light\",\"style\":\"F\"}",width=800,height=560};
                     File.WriteAllText(prefs,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(prior));
                 }else if(!File.Exists(prefs)||(!Missing&&!Reload))return 2;
                 for(int n=0;n<Inventory.Standard.Length;n++)Inventory.Standard[n]=Path.Combine(profile,"scan-"+n);
@@ -78,7 +78,17 @@ namespace Tripper {
                     await Task.Delay(100);
                     if(!started||scanning)continue;
                     var core=view.CoreWebView2;
-                    if(await core.ExecuteScriptAsync("!!(installed&&groups.all.length&&document.fonts.status==='loaded')")!="true")continue;
+                    if(await core.ExecuteScriptAsync("!!(installed&&groups.all.length&&document.fonts.status==='loaded'&&document.querySelector('.product-logo')?.complete)")!="true")continue;
+                    if(await core.ExecuteScriptAsync(@"(() => {
+                        const mark=document.querySelector('.grain-mark'),logo=mark.querySelector('.product-logo')
+                        if(logo.naturalWidth!==322||logo.naturalHeight!==112||logo.alt!=='flipper'||logo.clientWidth<1)return false
+                        if(mark.scrollWidth>mark.clientWidth+1||'style' in prefs)return false
+                        settings('general')
+                        const ok=!!$('setting-language')&&!$('setting-style')
+                        closePanel()
+                        return ok
+                    })()")!="true")throw new InvalidDataException("wordmarks and appearance settings");
+                    PortableChecks.Pass("embedded 4x flipper logo and fixed header with legacy preferences");
                     string script=PortableChecks.Reload ?
                         @"prefs.language==='en'&&prefs.frequency==='manual'&&document.documentElement.dataset.theme==='dark'&&
                             groups.stars.length===1&&groups.stars[0].id===TPM.ids.grain&&localStorage.getItem('probe')==='kept'":

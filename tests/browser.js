@@ -17,7 +17,9 @@ try{
  check($('shortcut').textContent===(windowsFixture?'Ctrl F':'⌘ F'),'platform shortcuts')
  check(feedIDs.includes('grain')===!!(bundled.grain||grainListed()),'public gate')
  check(!messages.some(m=>m.cmd==='feed'),'no automatic calls during QA')
- check($('wordmark').dataset.variant==='C','logo')
+ const legacyPrefs=readPrefs(JSON.stringify({style:'F',theme:'dark',stars:[TPM.ids.grain]}))
+ check(!('style' in legacyPrefs)&&legacyPrefs.theme==='dark'&&legacyPrefs.stars[0]===TPM.ids.grain,'ignore old logo choices without resetting preferences')
+ check($('wordmark').querySelectorAll('.descriptor span').length===2,'two-line wordmark')
  check(groups.mine.length===6,'grouped')
  click('nav-mine');check($('count').textContent==='6','mine')
  click('sort');byText('중복·버전 차이',$('sortList'));check(currentResults.length===1&&currentResults[0].name==='Dexed','cross-format differences')
@@ -92,6 +94,7 @@ try{
  check(!currentResults.length,'independent filters')
  clearFilters();click('sort');byText('이름순',$('sortList'));check(prefs.sort==='name','sort')
  prefs.sort='featured';click('gear');check(activePanel==='settings','settings')
+ check(!$('setting-style')&&!modalText('로고 스타일'),'no wordmark selector')
  choose('setting-theme','dark');check(document.documentElement.dataset.theme==='dark','theme')
  choose('setting-theme','light');click('setting-compact');check(document.body.classList.contains('compact'),'compact')
  click('setting-compact');click('setting-flat');check(document.body.classList.contains('flat'),'transparent');click('setting-flat')
@@ -543,6 +546,24 @@ try{
  }else check(!document.querySelector('.open-package')&&modalText('Finder에서 보기'),'Mac keeps Finder handoff')
  check(notesFor({id:TPM.ids.grain,notes:'## 한국어\n\n한글 공지\n\n## English\n\nTest notice'})==='한글 공지','localized grain notes')
  click('close');queue=[];prefs.history=[];prefs.frequency='daily';prefs.stars=[];checks={};regroup()
+ if(windowsFixture){
+   for(const language of ['ko','en']){
+     prefs.language=language;go('all')
+     const action=$('rows').querySelector('[data-product="'+TPM.ids.surge+'"]')
+     const row=action.closest('.row')
+     const positions=node=>['.kind','.platform','.ver','.action','.star'].map(s=>node.querySelector(s).getBoundingClientRect().left)
+     const aligned=positions(row)
+     downloadFixtures()
+     prefs.history=prefs.history.filter(item=>item.product===TPM.ids.surge)
+     refreshDownloadActions()
+     check(action.textContent===t('설치 계속','Continue'),'Surge XT shows the completed download')
+     for(const entry of $('rows').querySelectorAll('.row')){
+       check(positions(entry).every((x,i)=>Math.abs(x-aligned[i])<.1),'fixed columns on saved downloads '+language)
+     }
+     prefs.history=[];env.downloadTickets=[];refreshDownloadActions()
+     check(action.textContent===t('자세히','Details'),'saved label clears')
+   }
+ }
  $('main').scrollTop=0
  const view=location.search.slice(1)||'all'
  const english=view.includes('en-'),dark=view.includes('dark'),target=view.replace('en-','').replace('dark-','').replace('win-','')

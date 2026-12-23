@@ -46,7 +46,7 @@ static class Review {
         var entries=new Dictionary<string,(string,string)>(StringComparer.Ordinal);
         foreach(string file in new[]{"index.html","style.css","core.js","app.js","boot.js","panels.js","report.js","transfers.js"})
             entries.Add("ui/"+file,(file,"manager"));
-        foreach(string file in new[]{"tripper.svg","flipper.svg"})
+        foreach(string file in new[]{"tripper.svg","flipper.png"})
             entries.Add("ui/assets/"+file,("assets/"+file,"brand"));
         foreach(string file in new[]{"LINESeedKR-Bd.woff2","LINESeedKR-Rg.woff2","OFL.txt"})
             entries.Add("ui/assets/"+file,("assets/"+file,"font-OFL-1.1"));

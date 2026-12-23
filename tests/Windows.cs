@@ -103,7 +103,7 @@ class PortableTests {
                 }
             }
             foreach(var relative in new[]{"index.html","style.css","core.js","app.js","boot.js","panels.js","report.js","transfers.js",
-                "assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.svg","assets/LINESeedKR-Bd.woff2",
+                "assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.png","assets/LINESeedKR-Bd.woff2",
                 "assets/LINESeedKR-Rg.woff2","assets/OFL.txt"})
                 Check(Content("ui/"+relative).SequenceEqual(File.ReadAllBytes(relative)),relative);
             foreach(var name in new[]{"LICENSE.txt","NOTICE.txt","NOTICES.md"})

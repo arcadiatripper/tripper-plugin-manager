@@ -104,13 +104,12 @@ function settings(which='general',same=false){
     view.append(line(t('언어','Language'),prefSelect('language',t('언어','Language'),{ko:'한국어',en:'English'})),
       line(t('테마','Theme'),prefSelect('theme',t('테마','Theme'),{light:t('라이트','Light'),dark:t('다크','Dark'),system:t('시스템 설정','System')})),
       switcher('compact',t('목록 간격 좁게','Compact rows')),
-      switcher('flat',t('상단 투명 효과 줄이기','Reduce transparency')),
-      line(t('로고 스타일','Wordmark'),prefSelect('style',t('로고 스타일','Wordmark'),{A:'A',B:'B',C:t('C · 기본','C · Default'),D:'D',E:'E',F:'F'})))
+      switcher('flat',t('상단 투명 효과 줄이기','Reduce transparency')))
     const library=box(t('시작할 때 적용할 필터','Default filters'),body)
     library.append(line(t('운영체제','Operating system'),prefSelect('platform',t('운영체제','Operating system'),{...systems,all:t('모든 OS','All systems')})),
       line(t('플러그인 형식','Plugin format'),prefSelect('format',t('플러그인 형식','Plugin format'),formatOptions())))
     const restore=button(t('화면 및 필터 초기화','Reset appearance and filters'),()=>{
-      Object.assign(prefs,{theme:'light',style:'C',flat:false,compact:false,sort:'featured',expanded:true,platform:'all',format:'all'})
+      Object.assign(prefs,{theme:'light',flat:false,compact:false,sort:'featured',expanded:true,platform:'all',format:'all'})
       save();clearFilters();settings(which,true)
       notify(t('화면 및 필터를 초기화했습니다.','Appearance and filters reset.'))
     },'link')

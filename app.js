@@ -7,7 +7,7 @@ function stored(key){try{return localStorage.getItem(key)}catch{return null}}
 function store(key,value){try{localStorage.setItem(key,value);return true}catch{return false}}
 function parse(json,backup={}){try{return JSON.parse(json)||backup}catch{return backup}}
 const defaultPrefs=()=>({language:stored('language')==='en'?'en':'ko',flat:stored('flat')==='true',
-  theme:'light',compact:false,scanOnReturn:true,watchGrain:false,style:stored('wordmark-v2')||'C',frequency:'daily',expanded:true,
+  theme:'light',compact:false,scanOnReturn:true,watchGrain:false,frequency:'daily',expanded:true,
   stars:[],ignored:{},links:{},history:[],sort:'featured',format:'all',platform:'all'})
 const savedDownloads=20
 function validHistoryItem(x){
@@ -19,7 +19,7 @@ function validHistoryItem(x){
 }
 function readPrefs(s){
   const o=parse(s),p=defaultPrefs()
-  for(const [k,choices] of Object.entries({language:['en','ko'],style:['A','B','C','D','E','F'],theme:['light','dark','system'],
+  for(const [k,choices] of Object.entries({language:['en','ko'],theme:['light','dark','system'],
       frequency:['daily','startup','manual'],sort:['featured','name','maker','recent'],platform:['all','mac','win','linux'],
       format:['all','VST3','AU','CLAP','VST','AAX','LV2','App','SFZ','SF2']})){
     if(choices.includes(o[k]))p[k]=o[k]
@@ -150,7 +150,6 @@ function applyPrefs(){
   document.documentElement.dataset.theme=dark?'dark':'light'
   document.body.classList.toggle('flat',prefs.flat)
   document.body.classList.toggle('compact',prefs.compact)
-  $('wordmark').dataset.variant=prefs.style
   $('lang').textContent=t('EN','한국어')
   label($('lang'),t('영어로 전환','Switch to Korean'))
   const prompt=t('플러그인 또는 제작자 검색','Search plugins or developers')
@@ -299,7 +298,8 @@ function productRow(p){
   const row=el('div','row'),open=button('',()=>detail(p.id),'open-row')
   const info=el('span','info'),name=el('b','',p.name)
   if(isGrain(p)){
-    const logo=el('img','product-logo');logo.src='assets/flipper.svg';logo.alt='flipper'
+    const logo=el('img','product-logo');logo.src='assets/flipper.png';logo.alt='flipper'
+    logo.width=322;logo.height=112
     name.className='grain-mark'
     name.replaceChildren(logo,...(p.beta?[el('span','','Beta')]:[]))
   }
