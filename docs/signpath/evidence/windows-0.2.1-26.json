@@ -1,0 +1,272 @@
+{
+  "format": "tripper-windows-review-v1",
+  "review_utc": "2026-12-23T04:39:31.9062937Z",
+  "source_commit": "cd504c15289f3cb4db8b4a66e38a0605ea0a1472",
+  "source_tree": "fa7d35fa27903ec6cb4d13a281879c8e84623640",
+  "review_checkout": "2b3df1e9e4992b9c656bb8c600d19300b49398a4",
+  "github_actions": null,
+  "review_tools": {
+    "Review.cs": "e1c719a8604bf1df769729e0eddb44b1c2f84b096c3111bbc81a31889e28eb37",
+    "Review.csproj": "33016d4107e7d82931a09c7ac2def84c4802d6ac39b1c9a3730f62cbd8473486",
+    "verify-windows.ps1": "46927664433fd049768df87cabf2b681a52af4657679ee2f06684caa020cb039"
+  },
+  "review_environment": {
+    "dotnet": "10.0.401",
+    "node": "v24.19.0",
+    "pwsh": "7.7.0",
+    "desktop_compiler_sdk": "10.0.401",
+    "desktop_compiler_sha256": "89c788f615634094cc441593d167d9fba9a9f049a5d1ddea87d4fde222d6f42c"
+  },
+  "manager_signature": null,
+  "upstream_signatures": [
+    {
+      "id": "tripper/Microsoft.Web.WebView2.Core.dll",
+      "status": "Valid",
+      "publisher": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "id": "tripper/Microsoft.Web.WebView2.WinForms.dll",
+      "status": "Valid",
+      "publisher": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    },
+    {
+      "id": "tripper/WebView2Loader.dll",
+      "status": "Valid",
+      "publisher": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+    }
+  ],
+  "image": {
+    "name": "tripper-plugin-manager-0.2.1-Windows-x64.exe",
+    "ProductName": "tripper plugin manager",
+    "ProductVersion": "0.2.1.26",
+    "FileVersion": "0.2.1.26",
+    "OriginalFilename": "tripper plugin manager.exe",
+    "CompanyName": "tripper",
+    "architecture": "x64",
+    "bytes": 2250752,
+    "sha256": "7d75d3269482280cfde61687934804a3675947566add914552a7a19790502583",
+    "unsigned_sha256": "7d75d3269482280cfde61687934804a3675947566add914552a7a19790502583",
+    "sections": [
+      ".text:8192:1762688:ContainsCode, MemExecute, MemRead:b558f40659c04d406baeb614f0f0f999f643e2b52432feee63ce06d46ea5c76f",
+      ".rsrc:1777664:487084:ContainsInitializedData, MemRead:072f885a0e17a09d6ece1f1a20561e767e700aa89c067a1e4f71861d27a914ea"
+    ],
+    "icon_sha256": "00d09ac0665463d85dc90f21a8779d2a3a5034614c08829fa22311ef7d826a8e",
+    "manifest_sha256": "7b10b94956b13def0716e354108d570d23200b8006b5e9144032cdb144d44442",
+    "packages": [
+      {
+        "name": "microsoft.web.webview2.1.0.4402.50.nupkg",
+        "sha256": "ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b"
+      },
+      {
+        "name": "microsoft.netframework.referenceassemblies.net48.1.0.3.nupkg",
+        "sha256": "8a7e348538e7eb91351696911689f49e3d4f63f8bab517432bbe159b8b1104a2"
+      }
+    ],
+    "build_only_references": [
+      {
+        "path": "build/.NETFramework/v4.8/mscorlib.dll",
+        "sha256": "6b35530467b914b0b195146ca1d1485ddd219afaad6461103f16f54e952f75a9"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.dll",
+        "sha256": "2fe343569f794f2ca92ee14a41875571a9f21bf92637b8f8ee86306534209cca"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Core.dll",
+        "sha256": "94a1fc97eb0d36f13acd209bb7207da504c8be10caf7e5096b2c46e671dc6fe2"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Drawing.dll",
+        "sha256": "65a42d3e5bd4508e3c75133cd1967301a84b5dae6698f300cd831ff79c54b611"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.IO.Compression.dll",
+        "sha256": "c251b0f18d96251db2326f67cba338903d04dbae2838dd72f537576e84007d8c"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Net.Http.dll",
+        "sha256": "f5737983cf08ddcca1f09f93409dc7b85d233643a6aa3a5c550c51ef733e2670"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Web.dll",
+        "sha256": "495f926ee9e41da7e3b847c19a0fef9843ed5ed954034bee50e04f702ba62b4e"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Web.Extensions.dll",
+        "sha256": "7512218c4a6a83de0cdbb8a25240b8b5ee542f93ff9b31acfbf9f7399394450e"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Windows.Forms.dll",
+        "sha256": "0b0bc1f2ebfefe0cf827b2e2a0caa3fb8c772d84df26ab8e40abe98e0f2eb300"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Xml.dll",
+        "sha256": "00208e20e3d1d520c233e7ffc10e4e56f9e6b3920bf4a971faee864268c7e5a5"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Configuration.dll",
+        "sha256": "39e64b50e018dd4a3b770dc4f8eb12fb8118061fa73fc77d5e95c33f5b37f0cd"
+      },
+      {
+        "path": "build/.NETFramework/v4.8/System.Runtime.Serialization.dll",
+        "sha256": "1077172f8d9d1356b162c1407c8d4eeda4edf698b247311b06fed63e8c314fcd"
+      }
+    ],
+    "resources": [
+      {
+        "id": "tripper/Microsoft.Web.WebView2.Core.dll",
+        "source": "microsoft.web.webview2.1.0.4402.50.nupkg!/lib/net462/Microsoft.Web.WebView2.Core.dll",
+        "scope": "WebView2-SDK",
+        "bytes": 703840,
+        "sha256": "e0d7ce1a7cd11f5ba3ca15986eef8fee405b40b72aa69d0fa98030baa910b9e7"
+      },
+      {
+        "id": "tripper/Microsoft.Web.WebView2.WinForms.dll",
+        "source": "microsoft.web.webview2.1.0.4402.50.nupkg!/lib/net462/Microsoft.Web.WebView2.WinForms.dll",
+        "scope": "WebView2-SDK",
+        "bytes": 38792,
+        "sha256": "8427511721a4cb7ada8d0e4466a46ef34106a20f9dfdf51f3ff0b12d969ec494"
+      },
+      {
+        "id": "tripper/WebView2Loader.dll",
+        "source": "microsoft.web.webview2.1.0.4402.50.nupkg!/runtimes/win-x64/native/WebView2Loader.dll",
+        "scope": "WebView2-SDK",
+        "bytes": 195424,
+        "sha256": "aab9cedc175f7c4173a864e4d8b5708ccde7a2bd5fd07ea7365e85944e6aaff3"
+      },
+      {
+        "id": "tripper/app.config",
+        "source": "native/windows/tripper plugin manager.exe.config",
+        "scope": "manager",
+        "bytes": 496,
+        "sha256": "0145cc1ff6400ce994801907170a981fd18b98a52f1e882a1f0d33f7efa5d2b2"
+      },
+      {
+        "id": "tripper/notices/LICENSE.txt",
+        "source": "microsoft.web.webview2.1.0.4402.50.nupkg!/LICENSE.txt",
+        "scope": "WebView2-SDK",
+        "bytes": 1487,
+        "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55"
+      },
+      {
+        "id": "tripper/notices/NOTICE.txt",
+        "source": "microsoft.web.webview2.1.0.4402.50.nupkg!/NOTICE.txt",
+        "scope": "WebView2-SDK",
+        "bytes": 3894,
+        "sha256": "106423785c5b7eba0a8e61d1837f2132e9c828e20ad530f565d981c1df60dd90"
+      },
+      {
+        "id": "tripper/notices/NOTICES.md",
+        "source": "docs/NOTICES.md",
+        "scope": "manager-notices",
+        "bytes": 3866,
+        "sha256": "bbd17100e02f2c9841256dde704cb2e7d1238884ea51ed3681d306216059d354"
+      },
+      {
+        "id": "tripper/ui/app.js",
+        "source": "app.js",
+        "scope": "manager",
+        "bytes": 28948,
+        "sha256": "a8621b61a7c2e74a42b94ed3133e00c4215f09b1cf59a6c3a7b24798fd17111e"
+      },
+      {
+        "id": "tripper/ui/assets/LINESeedKR-Bd.woff2",
+        "source": "assets/LINESeedKR-Bd.woff2",
+        "scope": "font-OFL-1.1",
+        "bytes": 463480,
+        "sha256": "57f95a6c2ce2ff6fa84e28f96bc5d29dcf5a7e308c9a25ed9541eacff3edfa56"
+      },
+      {
+        "id": "tripper/ui/assets/LINESeedKR-Rg.woff2",
+        "source": "assets/LINESeedKR-Rg.woff2",
+        "scope": "font-OFL-1.1",
+        "bytes": 523808,
+        "sha256": "709275188a8ef23040274490cd1fa048a02e9c441a238a4252837258cf8a43df"
+      },
+      {
+        "id": "tripper/ui/assets/OFL.txt",
+        "source": "assets/OFL.txt",
+        "scope": "font-OFL-1.1",
+        "bytes": 4321,
+        "sha256": "2e877cb9d5c82b6f0e0c5da509eb905ae8e299467da73c32f7b80bb9ce51ab62"
+      },
+      {
+        "id": "tripper/ui/assets/catalog-ko.js",
+        "source": "assets/catalog-ko.js",
+        "scope": "localized-summaries",
+        "bytes": 110616,
+        "sha256": "51fae4f13657b63f736743dac96e19b7a3c418372dad4f8515d4466f94c118c3"
+      },
+      {
+        "id": "tripper/ui/assets/catalog.js",
+        "source": "assets/catalog.js",
+        "scope": "registry-and-release-data",
+        "bytes": 1076129,
+        "sha256": "4eb9b04685dc9b5394aca59573aa55e1e54bc2ca5d2bd754c076bbbc48aeb49b"
+      },
+      {
+        "id": "tripper/ui/assets/flipper.svg",
+        "source": "assets/flipper.svg",
+        "scope": "brand",
+        "bytes": 7390,
+        "sha256": "13d16e83cca8c8182075bc97b943519413e71fc422fcc121b36975aaff8f6f09"
+      },
+      {
+        "id": "tripper/ui/assets/tripper.svg",
+        "source": "assets/tripper.svg",
+        "scope": "brand",
+        "bytes": 13294,
+        "sha256": "3d4fe6a942dbb9b26cd948d5b20d5ab4a1e2f8aba909f3cf31e9482bccaf15e0"
+      },
+      {
+        "id": "tripper/ui/boot.js",
+        "source": "boot.js",
+        "scope": "manager",
+        "bytes": 16079,
+        "sha256": "4cbb94a6760d53481889448161d3827c10a6b170fd4bb907967f9302d95d0e7b"
+      },
+      {
+        "id": "tripper/ui/core.js",
+        "source": "core.js",
+        "scope": "manager",
+        "bytes": 22784,
+        "sha256": "0beb79f647765a20b09614fb82a0b2294c28f4b6d72f932a13a56603430135ab"
+      },
+      {
+        "id": "tripper/ui/index.html",
+        "source": "index.html",
+        "scope": "manager",
+        "bytes": 3039,
+        "sha256": "076582792dbb008e015252f2c666939959859afa25c7f43ea3c6580c8b469424"
+      },
+      {
+        "id": "tripper/ui/panels.js",
+        "source": "panels.js",
+        "scope": "manager",
+        "bytes": 36363,
+        "sha256": "40738a58940c43a06aa9ab35a2c5df4398e306468d6d4fe04cd36d3b2ef2f317"
+      },
+      {
+        "id": "tripper/ui/report.js",
+        "source": "report.js",
+        "scope": "manager",
+        "bytes": 7907,
+        "sha256": "c441b94c540356b5038877fa1888ac093b9f5acb3d458a826635bd6293d544cc"
+      },
+      {
+        "id": "tripper/ui/style.css",
+        "source": "style.css",
+        "scope": "manager",
+        "bytes": 28416,
+        "sha256": "41f6f08560f1e8610a9e6854cf4b47a7d65097517b35496bd27af1afbce57542"
+      },
+      {
+        "id": "tripper/ui/transfers.js",
+        "source": "transfers.js",
+        "scope": "manager",
+        "bytes": 49932,
+        "sha256": "5311a9da395a54b556340b78dd92798c42c6d8573d3577232ddfa21165faaa3c"
+      }
+    ]
+  }
+}

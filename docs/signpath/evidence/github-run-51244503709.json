@@ -1,0 +1,27 @@
+{
+  "repository": "arcadiatripper/tripper-plugin-manager",
+  "source_commit": "cd504c15289f3cb4db8b4a66e38a0605ea0a1472",
+  "branch": "windows/portable-exe",
+  "workflow": ".github/workflows/windows.yml",
+  "review_tool_sha256": "44abbcc7e84b3b42f077213972ef178345bf29153261f179e8f7597fb062b629",
+  "run_url": "https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51244503709",
+  "attempt": 1,
+  "event": "workflow_dispatch",
+  "conclusion": "success",
+  "job_url": "https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51244503709/job/158288688487",
+  "runner_labels": [
+    "windows-2022"
+  ],
+  "runner_group": "GitHub Actions",
+  "artifact_id": 17624473832,
+  "artifact_name": "manager-windows",
+  "archive_digest": "sha256:0eeaacfe41b241c23c8aa1e184c340206b3c980167a509b4cc8271709ffeb970",
+  "archive_bytes": 2153694,
+  "created_utc": "2026-12-23T04:12:14Z",
+  "expires_utc": "2027-03-23T04:10:57Z",
+  "checked_utc": "2026-12-23T04:39:18.6646804Z",
+  "exe_name": "tripper-plugin-manager-0.2.1-Windows-x64.exe",
+  "exe_bytes": 2250752,
+  "exe_sha256": "7d75d3269482280cfde61687934804a3675947566add914552a7a19790502583",
+  "scope": "GitHub API data and file comparison, not a signed attestation or a signing approval."
+}

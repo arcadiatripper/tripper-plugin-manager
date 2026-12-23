@@ -1,0 +1,77 @@
+{
+  "observed_utc": "2026-12-23T04:28:40.149Z",
+  "repository": "arcadiatripper/tripper-plugin-manager",
+  "source": "https://api.github.com/repos/arcadiatripper/tripper-plugin-manager",
+  "visibility": "public",
+  "default_branch": "main",
+  "detected_license": null,
+  "stars": 0,
+  "forks": 0,
+  "issues_total": 0,
+  "pull_requests_total": 0,
+  "contributor_accounts": 1,
+  "bot_accounts": 0,
+  "notes": "Public API snapshot. Asset downloads may include repeat transfers, automation and QA. Counts are not users, installs, independent contributions or reviews.",
+  "releases": [
+    {
+      "tag": "v0.2.1",
+      "release_id": 492398050,
+      "prerelease": true,
+      "published_at": "2026-12-22T07:14:53Z",
+      "url": "https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1",
+      "assets": [
+        {
+          "name": "SHA256SUMS.txt",
+          "asset_id": 925354435,
+          "bytes": 226,
+          "created_at": "2026-12-23T02:49:26Z",
+          "downloads": 6
+        },
+        {
+          "name": "tripper-plugin-manager-0.2.1-macOS-universal.zip",
+          "asset_id": 925354436,
+          "bytes": 2971977,
+          "created_at": "2026-12-23T02:49:26Z",
+          "downloads": 10
+        },
+        {
+          "name": "tripper-plugin-manager-0.2.1-Windows-x64.zip",
+          "asset_id": 925354438,
+          "bytes": 2167780,
+          "created_at": "2026-12-23T02:49:26Z",
+          "downloads": 6
+        }
+      ]
+    },
+    {
+      "tag": "v0.2.0",
+      "release_id": 487722288,
+      "prerelease": true,
+      "published_at": "2026-12-18T10:25:41Z",
+      "url": "https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.0",
+      "assets": [
+        {
+          "name": "SHA256SUMS.txt",
+          "asset_id": 903282723,
+          "bytes": 226,
+          "created_at": "2026-12-18T22:19:11Z",
+          "downloads": 5
+        },
+        {
+          "name": "tripper-plugin-manager-0.2.0-macOS-universal.zip",
+          "asset_id": 903282730,
+          "bytes": 2768792,
+          "created_at": "2026-12-18T22:19:11Z",
+          "downloads": 17
+        },
+        {
+          "name": "tripper-plugin-manager-0.2.0-Windows-x64.zip",
+          "asset_id": 903282727,
+          "bytes": 1737762,
+          "created_at": "2026-12-18T22:19:11Z",
+          "downloads": 12
+        }
+      ]
+    }
+  ]
+}

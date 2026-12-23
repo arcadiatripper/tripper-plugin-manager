@@ -2,6 +2,10 @@
 
 The Windows portable branch is a review build. Building or checking it does not publish an asset or announcement. The current selected digests and signed notice still describe the public ZIP release, 0.2.1 build 25. Do not reuse those hashes for a portable release.
 
+## Windows publisher signing status
+
+The [Code signing policy](signpath/CODE-SIGNING.md) is a draft. No SignPath application or Windows signing step is active. Before a future request, complete the [rights and operator checklist](signpath/README.ko.md) and verify the [GitHub origin and exact files](signpath/VERIFICATION.ko.md). After any Windows signing step, retest the returned EXE and recompute both its size and digest before approving the pair. The Mac update announcement requires separate authorization.
+
 ## Build the pair
 
 Keep the public three-part version and increasing build number consistent across core.js, both ManagerUpdate files, both native binaries, the Mac bundle, fixtures, guides and workflows. The build must increase even if the version is unchanged. This preview uses 0.2.1 build 26. A distribution version and date require a separate decision.

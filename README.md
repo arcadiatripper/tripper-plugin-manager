@@ -10,6 +10,10 @@ Browse instruments and effects, compare versions and download files. On Windows 
 
 [홈페이지](https://arcadiatripper.com/ko/updater/) · [Website](https://arcadiatripper.com/en/updater/)
 
+[Code signing policy](docs/signpath/CODE-SIGNING.md) · [개인정보와 제거 방법 · Privacy and removal](docs/signpath/PRIVACY.md) · [심사 준비 현황](docs/signpath/README.ko.md)
+
+Windows 코드 서명 정책은 신청 전 초안입니다. 현재 검토용 EXE는 미서명입니다. The Windows policy is a draft. No application has been submitted and the review EXE is unsigned.
+
 **Windows portable preview** · Build 26 runs from a single EXE. The public build 25 is still a ZIP. When moving from a ZIP build, close it and open the new EXE from a separate location. Your settings and favorites stay with your Windows account.
 
 앱 오른쪽 아래 또는 **설정 → 정보 → 버그 제보**에서 문제를 알려 주세요. 이메일과 환경 정보는 선택 사항입니다.

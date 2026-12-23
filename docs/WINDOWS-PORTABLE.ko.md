@@ -50,6 +50,12 @@ Windows 개발 PC와 GitHub의 Windows Server 2022 실행기에서 만든 EXE의
 
 [Intel Mac 검증](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51245689872)에서 Xcode 26.3으로 Sky Bloom 리소스를 컴파일했습니다. Apple Silicon과 Intel 실행 파일 및 Dock 플러그인, 앱의 로컬 임시 서명, 한국어 PNG, ZIP을 다시 푼 앱의 WebKit 실행을 확인했습니다. 이 ZIP과 위 Windows EXE의 공통 화면 파일 8개를 비교하고 함께 시험용 공지에 넣어 Windows의 EXE 선택·교체·취소 복구까지 점검했습니다.
 
+[추가 macOS 26 실행](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51246093347)은 GitHub의 arm64 호스팅 실행기 배정 지연으로 작업 시작 전에 취소됐습니다. Universal 실행 파일의 두 아키텍처 확인과 별개로 Apple Silicon에서 이 패키지를 직접 실행하는 검증은 남아 있습니다.
+
+## 서명 준비 자료
+
+[신청 전 점검표](signpath/README.ko.md)와 [산출물 대조 기록](signpath/VERIFICATION.ko.md)을 참고하세요. 현재 검토본은 미서명입니다. 향후 Windows 서명을 적용하면 다시 검증한 최종 EXE의 크기와 SHA-256으로 Mac의 공지 입력을 갱신합니다.
+
 ## Mac에 반영할 내용
 
 1. Mac의 Sky Bloom, Icon Composer, 실행·종료 상태 Dock 플러그인, 한국어 PNG와 ZIP 방식은 유지했습니다. 공통 버전 검증을 위해 Mac 빌드 번호도 26으로 맞췄습니다. 실제 Mac에서는 설치된 앱을 Dock에 고정하고 실행·종료 상태 모두의 투명도를 확인하세요.
