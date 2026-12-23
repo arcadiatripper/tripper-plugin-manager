@@ -125,7 +125,7 @@ class PortableTests {
             var native=NativePath.ForWin32(plugin);
             Check(plugin.Length>=260 && NativePath.ForWin32(native)==native,"extended Windows path");
             Check(NativePath.Display(native)==plugin,"normal path for display and Explorer");
-            Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(native).FileVersion=="0.2.1.24","version in a long path");
+            Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(native).FileVersion=="0.2.1.25","version in a long path");
             Check(Transfer.TestMarker(deep),"internet mark in a long path");
             var deepInventory=new Inventory();
             deepInventory.Scan(new[]{Path.Combine(dir,"한국어"),deep},new[]{deep});
@@ -274,7 +274,7 @@ class PortableTests {
         using(var signer=ECDsa.Create(ECCurve.NamedCurves.nistP256)){
             var point=signer.ExportParameters(false).Q;
             var key=Convert.ToBase64String(new byte[]{4}.Concat(point.X).Concat(point.Y).ToArray());
-            var release="tripper-manager-v1|0.2.1|25|123|"+new string('e',64)+"|"+new FileInfo(archive).Length+"|"+ManagerInstall.Digest(archive);
+            var release="tripper-manager-v1|0.2.1|26|123|"+new string('e',64)+"|"+new FileInfo(archive).Length+"|"+ManagerInstall.Digest(archive);
             var signature=Convert.ToBase64String(signer.SignData(Encoding.UTF8.GetBytes(release),HashAlgorithmName.SHA256));
             var envelope=JsonSerializer.Serialize(new{release,signature});
             var update=ManagerUpdate.Verified(envelope,key);

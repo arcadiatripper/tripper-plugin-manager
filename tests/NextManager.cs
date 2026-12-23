@@ -7,7 +7,7 @@ using System.Threading;
 #endif
 [assembly:System.Reflection.AssemblyProduct("tripper plugin manager")]
 [assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.1.25")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.1.26")]
 class NextManager {
     [STAThread]
     static int Main(string[] args){

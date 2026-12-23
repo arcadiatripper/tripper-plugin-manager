@@ -52,6 +52,18 @@ jobs:
           $Run.Refresh()
           if ($Run.ExitCode -ne 0) { throw "WebView2 check failed with exit code $($Run.ExitCode)." }
           Write-Host 'PASS Windows x64 desktop test'
+      - name: Package and test the candidate ZIP
+        shell: pwsh
+        run: |
+          $line = ./tools/package-windows.ps1
+          $line | Set-Content release/SHA256SUMS.txt -Encoding ascii
+          ./tests/on-windows.ps1 -Release release
+          Get-Content release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-windows
+          path: release/
+          if-no-files-found: error
       - name: Verify and open the published manager ZIP in test mode
         if: inputs.package_sha256 != ''
         env:

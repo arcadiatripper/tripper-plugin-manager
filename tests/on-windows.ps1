@@ -23,7 +23,7 @@ foreach ($Name in @('tripper plugin manager.exe','tripper plugin manager.exe.con
                     'Microsoft.Web.WebView2.WinForms.dll','ui/index.html','ui/report.js','ui/assets/catalog.js','ui/assets/catalog-ko.js','notices/LICENSE.txt','START.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $App $Name) -PathType Leaf)) { throw "File missing: $Name" }
 }
-if ([Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion -ne '0.2.1.24') { throw 'Unexpected manager build.' }
+if ([Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion -ne '0.2.1.25') { throw 'Unexpected manager build.' }
 if (@(Get-ChildItem -LiteralPath $App -File -Filter '*.exe').Count -ne 1) { throw 'Expected one launcher.' }
 $Signature = Get-AuthenticodeSignature -LiteralPath $Exe
 if ($Signature.Status -notin @('Valid','NotSigned')) { throw "Signature validation failed: $($Signature.Status)" }
