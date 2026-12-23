@@ -40,7 +40,10 @@ enum FlipperTests {
         }
         expect(!F.busy("Finder","com.apple.finder"),"unrelated app")
         let record="-rw-r--r--  2.0 unx 100 b- 99 defN 26-Dec-18 00:00 "+F.root+"/flipper.app/Contents/"
-        for bad in [record+"../../escape",record+"/absolute",record+"bad\\path","l"+record.dropFirst()+"link",record+"a\n"+record+"A"]{
+        let linkEntry="l"+String(record.dropFirst())+"link"
+        let duplicate=record+"a\n"+record+"A"
+        let invalidEntries:[String]=[record+"../../escape",record+"/absolute",record+"bad\\path",linkEntry,duplicate]
+        for bad in invalidEntries{
             try rejects(.invalidPackage){_=try F.entries(bad)}
         }
         let link=home.appendingPathComponent("Applications")
