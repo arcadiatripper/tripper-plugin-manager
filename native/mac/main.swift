@@ -142,6 +142,20 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
           if(groups.tripper.length!==1||primary?.id!==TPM.ids.grain||primary.installs.some(x=>TPM.identity(x)!==TPM.ids.grain))throw Error('grain isolation')
           if(!bundled.grain&&!grainListed()&&feedIDs.includes('grain'))throw Error('private feed')
           if(!groupsByID.get(TPM.ids.surge)?.descriptionKo)throw Error('localization')
+          await document.fonts.ready
+          const logo=document.querySelector('.grain-mark .product-logo')
+          if(!logo)throw Error('flipper logo')
+          await logo.decode()
+          if(logo.naturalWidth!==322||logo.naturalHeight!==112||logo.clientWidth<1)throw Error('flipper resolution')
+          const surge=$('rows').querySelector('[data-product="'+TPM.ids.surge+'"]')
+          const columns=()=>['.kind','.platform','.ver','.action'].map(s=>surge.closest('.row').querySelector(s).getBoundingClientRect().left)
+          const before=columns(),label=surge.textContent
+          surge.textContent=t('설치 계속','Continue')
+          if(columns().some((x,i)=>Math.abs(x-before[i])>.1))throw Error('catalog alignment')
+          surge.textContent=label
+          settings('general')
+          if(!$('setting-language')||$('setting-style'))throw Error('appearance settings')
+          closePanel()
           const count=installed.length
           go('mine')
           if(groups.mine.reduce((s,p)=>s+p.installs.length,0)!==count)throw Error('inventory')
