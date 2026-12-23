@@ -1,6 +1,6 @@
 # tripper plugin manager 0.2.1
 
-포터블 검토본 · 빌드 26 · Portable preview · Build 26
+빌드 26 · Build 26
 
 [홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1)
 
@@ -8,7 +8,7 @@
 
 **Windows 포터블 EXE 처음 열기**
 
-[첫 실행 안내](00-Windows-Start-KO.png)를 확인하세요. `tripper-plugin-manager-0.2.1-Windows-x64.exe` 파일 하나를 보관할 곳으로 옮겨 두 번 클릭합니다. 설치 경로를 정하거나 압축을 풀 필요가 없습니다. 이 검토본에는 Windows 디지털 서명이 없습니다. SmartScreen 경고가 뜨면 출처와 파일을 확인하세요. 출처를 확신할 수 없거나 악성 프로그램이 감지되면 실행하지 마세요. [매니저 없이 flipper만 받기](https://arcadiatripper.com/ko/flipper/#direct)도 가능합니다.
+[첫 실행 안내](00-Windows-Start-KO.png)를 확인하세요. `tripper-plugin-manager-0.2.1-Windows-x64.exe` 파일 하나를 보관할 곳으로 옮겨 두 번 클릭합니다. 설치 경로를 정하거나 압축을 풀 필요가 없습니다. Windows용 EXE에는 디지털 서명이 없습니다. SmartScreen 경고가 뜨면 출처와 파일을 확인하세요. 출처를 확신할 수 없거나 악성 프로그램이 감지되면 실행하지 마세요. [매니저 없이 flipper만 받기](https://arcadiatripper.com/ko/flipper/#direct)도 가능합니다.
 
 **기존 ZIP판에서 옮겨 오거나 수동으로 업데이트하기**
 
@@ -77,7 +77,7 @@ Windows에서는 다운로드가 끝나면 프로젝트를 저장하고 DAW를 �
 
 **First launch on Windows**
 
-Move `tripper-plugin-manager-0.2.1-Windows-x64.exe` to a convenient location and double-click it. The Windows preview is unsigned. If SmartScreen appears, check the download source and the file. Stop if the source is unclear or a malware warning appears. You can also [download flipper separately](https://arcadiatripper.com/ko/flipper/#direct).
+Move `tripper-plugin-manager-0.2.1-Windows-x64.exe` to a convenient location and double-click it. The Windows EXE is unsigned. If SmartScreen appears, check the download source and the file. Stop if the source is unclear or a malware warning appears. You can also [download flipper separately](https://arcadiatripper.com/en/flipper/#direct).
 
 **Moving from a ZIP build or updating manually**
 

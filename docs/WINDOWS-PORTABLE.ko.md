@@ -1,18 +1,20 @@
-# Windows 단일 EXE 검토본 · Mac 인수인계
+# Windows 단일 EXE · 0.2.1 빌드 26
 
-0.2.1 빌드 26은 검토용입니다. 공개 버전은 빌드 25이며 원격 main, 기존 릴리스, 공식 공지와 기존 해시 목록은 그대로 두었습니다. 이번 작업에는 배포 승인이 포함되지 않습니다.
+[Windows용 EXE](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.exe) · [Mac용 ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-macOS-universal.zip) · [빌드 26 검증값](../tools/releases/0.2.1-26.sha256)
+
+이전 ZIP판에서 옮길 때는 매니저를 종료하고 새 EXE를 별도 위치에서 한 번 직접 여세요. 설정과 즐겨찾기는 같은 Windows 계정에 유지됩니다. 파일 공개와 앱 내 공지 서명은 각각 별도 절차입니다.
 
 - [Mac 기준 커밋 36e54c4](https://github.com/arcadiatripper/tripper-plugin-manager/commit/36e54c4822607567ad743f24007ded0c45e69713)에서 `windows/portable-exe`를 만들었습니다.
 - [Windows 구현 cd504c1](https://github.com/arcadiatripper/tripper-plugin-manager/commit/cd504c15289f3cb4db8b4a66e38a0605ea0a1472) · [Windows 빌드와 검증](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51244503709)
-- [검토용 Windows 산출물](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51244503709/artifacts/17624473832)은 GitHub 보관 기간 동안 로그인해 받을 수 있습니다. Actions의 전송용 ZIP 안에서 아래 EXE 하나만 사용하세요. 정식 배포 시에는 EXE를 직접 제공합니다.
+- [최종 소스 99e3efe](https://github.com/arcadiatripper/tripper-plugin-manager/tree/99e3efef375d9e68dd4dadce184738d5a8f20553) · [Windows 빌드](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275264308) · [Intel과 Apple Silicon에서 같은 ZIP 실행](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275259629)
 - [Windows 첫 실행 안내](00-Windows-Start-KO.png) · [기존 인수인계](WINDOWS-HANDOFF.ko.md) · [배포 점검 절차](RELEASING.md)
 
 | 검토 항목 | 값 |
 | --- | --- |
 | 파일 | `tripper-plugin-manager-0.2.1-Windows-x64.exe` |
 | 파일 버전 | 0.2.1.26 · Windows x64 |
-| 파일 크기 | 2,250,752바이트 |
-| SHA-256 | `7d75d3269482280cfde61687934804a3675947566add914552a7a19790502583` |
+| 파일 크기 | 2,256,384바이트 |
+| SHA-256 | `500ab19b3fe5ee6c08a7195022448ea044c98b5788201893d233002a26629584` |
 | Windows 코드 서명 | 없음. 운영체제의 확인 절차를 유지합니다. |
 
 Windows 개발 PC와 GitHub의 Windows Server 2022 실행기에서 만든 EXE의 바이트 수와 SHA-256이 일치했습니다. 이 값은 검토한 EXE에만 적용됩니다. 앞으로 다시 빌드하거나 서명하면 최종 파일에서 새로 계산하세요.
@@ -25,7 +27,9 @@ Windows 개발 PC와 GitHub의 Windows Server 2022 실행기에서 만든 EXE의
 - 쓰기가 제한된 위치, 링크된 경로, 경로 길이 제한 또는 인터넷 출처 표시를 지원하지 않는 볼륨에서는 자동 교체가 제한될 수 있습니다. 이때 다운로드 폴더에 새 EXE를 받아 열면 됩니다. Windows 보안 설정을 바꾸지 마세요.
 - flipper 0.9.0 Beta VST3 설치와 매니저 자체 업데이트는 별도입니다. 관리 권한이 필요한 플러그인 교체에만 Windows UAC를 사용합니다. 타사 플러그인은 사용자가 설치 프로그램 실행 또는 ZIP 열기를 선택한 다음 재스캔합니다.
 
-## 확인한 범위
+## 포터블 개발 중 확인한 범위
+
+아래 기록에는 초기 검토본을 사용한 시험도 포함됩니다. 최종 파일은 위 빌드 기록과 해시로 구분하세요.
 
 | 환경 | 검증 결과 |
 | --- | --- |
@@ -48,13 +52,14 @@ Windows 개발 PC와 GitHub의 Windows Server 2022 실행기에서 만든 EXE의
 
 ## Mac 검증
 
-[Intel Mac 검증](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51245689872)에서 Xcode 26.3으로 Sky Bloom 리소스를 컴파일했습니다. Apple Silicon과 Intel 실행 파일 및 Dock 플러그인, 앱의 로컬 임시 서명, 한국어 PNG, ZIP을 다시 푼 앱의 WebKit 실행을 확인했습니다. 이 ZIP과 위 Windows EXE의 공통 화면 파일 8개를 비교하고 함께 시험용 공지에 넣어 Windows의 EXE 선택·교체·취소 복구까지 점검했습니다.
+[최종 Mac 검사](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275259629)에서 Intel Mac으로 만든 Universal ZIP을 Intel과 Apple Silicon에서 각각 풀고 실행했습니다. Sky Bloom 리소스, Dock 플러그인, 한국어 안내, 앱의 임시 서명과 WebKit 화면을 점검했습니다. 같은 ZIP에 포함된 공통 화면 파일 8개를 Windows 소스와 비교했습니다. flipper 로고, 설치 상태가 다른 행의 정렬, 로고 스타일 옵션 제거를 양쪽에서 검사했습니다.
 
-[추가 macOS 26 실행](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51246093347)은 GitHub의 arm64 호스팅 실행기 배정 지연으로 작업 시작 전에 취소됐습니다. Universal 실행 파일의 두 아키텍처 확인과 별개로 Apple Silicon에서 이 패키지를 직접 실행하는 검증은 남아 있습니다.
+- 파일 크기 7,301,548바이트
+- SHA-256 `09ac3601cba60a4457040d25cfc163d95a8836ae3a69863b30f5e4bf5590d744`
 
 ## 서명 준비 자료
 
-[신청 전 점검표](signpath/README.ko.md)와 [산출물 대조 기록](signpath/VERIFICATION.ko.md)을 참고하세요. 현재 검토본은 미서명입니다. 향후 Windows 서명을 적용하면 다시 검증한 최종 EXE의 크기와 SHA-256으로 Mac의 공지 입력을 갱신합니다.
+[신청 전 점검표](signpath/README.ko.md)와 [산출물 대조 기록](signpath/VERIFICATION.ko.md)을 참고하세요. Windows용 EXE는 미서명입니다. 향후 Windows 서명을 적용하면 다시 검증한 최종 EXE의 크기와 SHA-256으로 Mac의 공지 입력을 갱신합니다.
 
 ## Mac에 반영할 내용
 

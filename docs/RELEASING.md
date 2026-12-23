@@ -1,6 +1,6 @@
 # Manager release checks
 
-The Windows portable branch is a review build. Building or checking it does not publish an asset or announcement. The current selected digests and signed notice still describe the public ZIP release, 0.2.1 build 25. Do not reuse those hashes for a portable release.
+The first public portable Windows build is 0.2.1 build 26. The [build inputs](https://github.com/arcadiatripper/tripper-plugin-manager/tree/99e3efef375d9e68dd4dadce184738d5a8f20553), [Windows run](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275264308) and [Mac run](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275259629) identify its exact source. The version tag predates this maintenance build. Use the build-specific pins to verify the assets. Publishing a release and signing its in-app announcement are separate operations.
 
 ## Windows publisher signing status
 
@@ -8,7 +8,7 @@ The [Code signing policy](signpath/CODE-SIGNING.md) is a draft. No SignPath appl
 
 ## Build the pair
 
-Keep the public three-part version and increasing build number consistent across core.js, both ManagerUpdate files, both native binaries, the Mac bundle, fixtures, guides and workflows. The build must increase even if the version is unchanged. This preview uses 0.2.1 build 26. A distribution version and date require a separate decision.
+Keep the public three-part version and increasing build number consistent across core.js, both ManagerUpdate files, both native binaries, the Mac bundle, fixtures, guides and workflows. The build must increase even if the version is unchanged. Obtain release approval before publishing files or changing the signed record.
 
 - macOS keeps `tripper-plugin-manager-VERSION-macOS-universal.zip`. The Mac workflow builds both architectures, checks the extracted application and retains its own Korean startup guide and notices.
 - Windows uses `tripper-plugin-manager-VERSION-Windows-x64.exe`. The button should serve this file directly. The separate guide [00-Windows-Start-KO.png](00-Windows-Start-KO.png) goes beside the button on the website. A ZIP wrapper used to transport a CI artifact is never the Windows release file. The archived `tools/windows-guide.py` and `tools/legacy` apply only to older ZIP builds.

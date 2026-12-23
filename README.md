@@ -4,7 +4,9 @@
 
 [다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1) · [시작하기 · Getting started](docs/START.md) · [버그 제보 · Report a bug](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
 
-**Windows 포터블 검토본** · 0.2.1 빌드 26에서는 `tripper-plugin-manager-0.2.1-Windows-x64.exe` 하나를 보관할 위치로 옮겨 여세요. [첫 실행 안내](docs/00-Windows-Start-KO.png)에서 보안 경고와 [flipper 단독 다운로드](https://arcadiatripper.com/ko/flipper/#direct)를 확인할 수 있습니다. 현재 공개된 빌드 25는 ZIP입니다. [검증 결과와 Mac 인수인계](docs/WINDOWS-PORTABLE.ko.md)를 함께 확인하세요.
+**0.2.1 빌드 26** · [Windows x64 EXE](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.exe) · [Mac Universal ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-macOS-universal.zip) · [SHA-256](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/SHA256SUMS.txt)
+
+Windows에서는 받은 EXE 하나를 두 번 클릭하세요. 기존 ZIP판 사용자는 매니저를 종료하고 새 EXE를 다른 위치에 저장해 연 뒤 바로가기를 바꿔 주세요. 같은 Windows 계정의 설정과 즐겨찾기는 유지됩니다. [첫 실행 안내](docs/00-Windows-Start-KO.png)에서 보안 경고와 [flipper 단독 다운로드](https://arcadiatripper.com/ko/flipper/#direct)를 확인할 수 있습니다. [검증 결과와 Mac 인수인계](docs/WINDOWS-PORTABLE.ko.md)를 함께 확인하세요.
 
 Browse instruments and effects, compare versions and download files. On Windows x64, select **Install** or **Update** for flipper 0.9.0 Beta VST3. For open-source plug-ins, choose **Run installer** or **Open ZIP**, complete the installation, then choose **Rescan after installation**. On Mac, open your download in Finder. Update the app itself separately in **Settings → Updates → Manager update**.
 
@@ -12,9 +14,9 @@ Browse instruments and effects, compare versions and download files. On Windows 
 
 [Code signing policy](docs/signpath/CODE-SIGNING.md) · [개인정보와 제거 방법 · Privacy and removal](docs/signpath/PRIVACY.md) · [심사 준비 현황](docs/signpath/README.ko.md)
 
-Windows 코드 서명 정책은 신청 전 초안입니다. 현재 검토용 EXE는 미서명입니다. The Windows policy is a draft. No application has been submitted and the review EXE is unsigned.
+Windows 코드 서명 정책은 신청 전 초안입니다. 현재 Windows EXE는 미서명입니다. The Windows policy is a draft. No application has been submitted and the Windows EXE is unsigned.
 
-**Windows portable preview** · Build 26 runs from a single EXE. The public build 25 is still a ZIP. When moving from a ZIP build, close it and open the new EXE from a separate location. Your settings and favorites stay with your Windows account.
+**Windows portable** · Build 26 runs from a single EXE. When moving from a ZIP build, close it and open the new EXE from a separate location. Your settings and favorites stay with your Windows account.
 
 앱 오른쪽 아래 또는 **설정 → 정보 → 버그 제보**에서 문제를 알려 주세요. 이메일과 환경 정보는 선택 사항입니다.
 
