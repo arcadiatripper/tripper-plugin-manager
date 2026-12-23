@@ -34,13 +34,19 @@ import CryptoKit
         guard let text = live["text"] as? String, let record = ManagerUpdate.verified(text) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        if record.available {
+        let parts = payload.split(separator: "|")
+        guard parts.count == 7, let targetBuild = Int(parts[2]), targetBuild > previous.build else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if record.build >= targetBuild {
             let fields = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? Payload
-            check(fields?["release"] as? String == payload, "public update must match the two tested archives")
+            check(fields?["release"] as? String == payload, "public update must match the tested ZIP and EXE")
             print("PASS production notice for", record.number, record.build)
             return record
         }
-        check(record.hash == previous.hash && record.bytes == previous.bytes, "previous public release")
+        if !record.available {
+            check(record.hash == previous.hash && record.bytes == previous.bytes, "previous public release")
+        }
         // Until the release owner signs the announcement, test only with an in-memory key.
         let key = P256.Signing.PrivateKey()
         let sig = try key.signature(for: Data(payload.utf8))

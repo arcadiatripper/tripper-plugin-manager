@@ -1,14 +1,18 @@
 # tripper plugin manager 0.2.1
 
-빌드 24 · Build 24
+포터블 검토본 · 빌드 26 · Portable preview · Build 26
 
 [홈페이지 · Website](https://arcadiatripper.com/ko/updater/) · [GitHub Releases](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1)
 
 ## 매니저 업데이트
 
-**Windows 0.2.0에서 연결 오류가 날 때**
+**Windows 포터블 EXE 처음 열기**
 
-기존 앱을 종료하고 [0.2.1 Windows ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) 전체를 새 폴더에 풀어 주세요. 새 폴더의 `tripper plugin manager.exe`를 열면 기존 설정과 즐겨찾기를 그대로 사용합니다. 기존 앱에서 업데이트 공지까지 받지 못할 때도 이 방법을 쓸 수 있습니다. 바로가기가 있다면 새 폴더의 실행 파일로 변경해 주세요.
+[첫 실행 안내](00-Windows-Start-KO.png)를 확인하세요. `tripper-plugin-manager-0.2.1-Windows-x64.exe` 파일 하나를 보관할 곳으로 옮겨 두 번 클릭합니다. 설치 경로를 정하거나 압축을 풀 필요가 없습니다. 이 검토본에는 Windows 디지털 서명이 없습니다. SmartScreen 경고가 뜨면 출처와 파일을 확인하세요. 출처를 확신할 수 없거나 악성 프로그램이 감지되면 실행하지 마세요. [매니저 없이 flipper만 받기](https://arcadiatripper.com/ko/flipper/#direct)도 가능합니다.
+
+**기존 ZIP판에서 옮겨 오거나 수동으로 업데이트하기**
+
+기존 매니저를 닫고 새 EXE를 여세요. ZIP판과는 다른 곳에 두고 바로가기의 대상도 바꿔 주세요. 포터블 버전끼리 교체할 때는 기존 이름과 위치를 유지하면 됩니다. 설정과 즐겨찾기는 같은 PC의 Windows 계정에 남습니다. USB를 다른 컴퓨터로 옮기면 해당 컴퓨터의 설정을 사용합니다.
 
 **설정 → 업데이트 → 매니저 업데이트**에서 새 버전을 확인하세요. **업데이트**를 누르고 확인하면 매니저만 교체하고 다시 엽니다. 플러그인과 설정은 그대로 유지됩니다. **자동 확인**을 수동으로 바꾸면 직접 확인할 때만 새 버전을 조회합니다.
 
@@ -28,9 +32,9 @@ GitHub 요청 한도에 도달하면 **설정 → 업데이트**에서 다시 �
 
 ## flipper 0.9.0 Beta 설치
 
-1. 사용 중인 컴퓨터에 맞는 매니저 ZIP을 풀어 주세요.
-   - macOS 12.3 이상에서 `tripper plugin manager.app`을 여세요. Apple Silicon과 Intel을 모두 지원합니다. 임시 서명 상태로 Apple 공증을 받지 않았습니다.
-   - Windows 10/11 x64에서는 ZIP 전체를 새 폴더에 풀고 `tripper plugin manager.exe`를 여세요. DLL 파일과 `ui` 폴더를 함께 보관하세요. 앱은 서명되지 않았으며 .NET Framework 4.8과 [WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다.
+1. 사용 중인 컴퓨터에 맞는 매니저를 여세요.
+   - macOS 12.3 이상에서 ZIP을 풀고 `tripper plugin manager.app`을 여세요. Apple Silicon과 Intel을 모두 지원합니다. 임시 서명 상태로 Apple 공증을 받지 않았습니다.
+   - Windows 10/11 x64에서는 매니저 EXE를 두 번 클릭하세요. 앱은 서명되지 않았으며 .NET Framework 4.8과 [WebView2 런타임](https://developer.microsoft.com/microsoft-edge/webview2/)이 필요합니다.
 2. 프로젝트를 저장하고 DAW를 종료하세요. **모든 플러그인**에서 `flipper`를 열어 주세요.
 3. **Windows x64**에서는 **설치** 또는 **업데이트**를 누르세요. 매니저가 공식 배포 정보와 ZIP, 번들 파일을 검증합니다. Windows가 관리자 승인을 요청하면 앱과 출처를 확인하세요. 취소하면 기존 설치가 유지됩니다.
 4. 매니저가 Windows 공용 VST3 폴더에 번들 전체를 설치한 뒤 다시 스캔합니다. 완료 메시지와 **내 플러그인**의 버전을 확인하세요. 사용 중이라는 안내가 뜨면 DAW와 플러그인 호스트를 닫고 **다시 시도**를 누르세요.
@@ -71,9 +75,13 @@ Windows에서는 다운로드가 끝나면 프로젝트를 저장하고 DAW를 �
 
 ## Update the manager
 
-**Connection errors on Windows 0.2.0**
+**First launch on Windows**
 
-Quit the old app and extract the entire [Windows 0.2.1 ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) into a new folder. Open `tripper plugin manager.exe` there. It uses your existing settings and favorites. This also works when the old app cannot check for updates. Point any shortcuts to the new executable.
+Move `tripper-plugin-manager-0.2.1-Windows-x64.exe` to a convenient location and double-click it. The Windows preview is unsigned. If SmartScreen appears, check the download source and the file. Stop if the source is unclear or a malware warning appears. You can also [download flipper separately](https://arcadiatripper.com/ko/flipper/#direct).
+
+**Moving from a ZIP build or updating manually**
+
+Quit the old manager and open the new EXE. Keep it away from any former ZIP installation and point your shortcuts at the new file. For subsequent manual updates, replace the EXE with the new one at the same path. Preferences and favorites stay in your Windows profile on this PC. Moving the EXE to another computer uses that computer’s settings.
 
 Choose **Settings → Updates → Manager update**. If an update is available, choose **Update** and confirm to replace and reopen the manager. Your plug-ins and preferences stay in place. Set **Check automatically** to **Manually** for on-demand checks only.
 
@@ -99,7 +107,7 @@ If GitHub limits release checks, see **Settings → Updates** for the retry time
 
 ## Install flipper 0.9.0 Beta
 
-1. Extract the manager ZIP. On macOS 12.3 or later, open `tripper plugin manager.app`. It includes Intel and Apple Silicon code, is ad hoc signed and has no Apple notarization. On Windows 10/11 x64, extract the entire ZIP to a new folder. Run `tripper plugin manager.exe` with its DLLs and `ui` folder. The Windows build is unsigned and needs .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+1. On macOS 12.3 or later, extract the manager ZIP and open `tripper plugin manager.app`. It includes Intel and Apple Silicon code, is ad hoc signed and has no Apple notarization. On Windows 10/11 x64, double-click the portable EXE. The Windows build is unsigned and needs .NET Framework 4.8 and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 2. Save your project and quit your DAW. Open `flipper` under **All plugins**.
 3. **On Windows x64**, choose **Install** or **Update**. The manager checks the official release, ZIP and bundle contents. If Windows asks for administrator approval, review the app and its origin. Cancelling leaves the existing installation in place.
 4. The manager installs the entire bundle in the shared Windows VST3 folder and rescans it. Check the version under **My plugins**. If the plug-in is in use, close your DAW and any other hosts, then select **Retry**.

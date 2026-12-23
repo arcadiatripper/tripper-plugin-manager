@@ -16,11 +16,15 @@ class ManagerTrial {
         }
         string home=Path.GetDirectoryName(Application.ExecutablePath);
         if(!File.Exists(Path.Combine(home,"trial-only.txt")))return 1;
+        if(args.Length==1&&args[0]=="--test-recovery"){
+            ManagerInstall.CollectRestored(Application.ExecutablePath);
+            return 0;
+        }
         var release=File.ReadAllText(Path.Combine(home,"trial.json"));
         var next=ManagerUpdate.Verified(release);
-        if(next==null || !next.Available || ManagerUpdate.Verified(release.Replace("|26|","|27|"))!=null)return 2;
-        var plan=ManagerInstall.Create(home);
-        File.Copy(Path.Combine(home,next.Folder+".zip"),Path.Combine(plan.Work,next.Folder+".zip"));
+        if(next==null || !next.Available || ManagerUpdate.Verified(release.Replace("|27|","|28|"))!=null)return 2;
+        var plan=ManagerInstall.Create(Application.ExecutablePath);
+        File.Copy(Path.Combine(home,next.FileName),Path.Combine(plan.Work,next.FileName));
         return ManagerHandoff.Begin(plan,release).GetAwaiter().GetResult()?0:3;
     }
 }

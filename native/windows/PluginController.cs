@@ -12,7 +12,7 @@ namespace Tripper {
         readonly PluginInstall pluginTarget=DesktopTrialTarget();
         bool AllowPluginInstall {get{return testing&&live;}}
 #else
-        readonly PluginInstall pluginTarget=PluginInstall.Standard(PluginPackage.Flipper);
+        readonly PluginInstall pluginTarget=PluginInstall.Standard(PluginPackage.SamplerBeta);
         bool AllowPluginInstall {get{return !testing;}}
 #endif
         bool pluginBusy,pluginApplying;

@@ -229,6 +229,9 @@ function managerControls(section){
   }
   action.id='managerAction'
   section.append(line(title,action,status))
+  if(env.portable&&env.os==='win'&&manager.available&&!manager.applying)
+    section.append(hint(t('현재 EXE의 이름과 위치를 유지합니다. 직접 업데이트하려면 매니저를 닫고 새 EXE로 교체하세요.',
+      'The EXE keeps its name and location. To update manually, quit the manager and replace the EXE.')))
   if(manager.applying&&!manager.installing){
     const bar=el('progress'),count=el('span','value',byteText(manager.bytes)+' / '+byteText(manager.size))
     bar.id='managerProgress';count.id='managerBytes'
@@ -299,6 +302,7 @@ function about(body){
   privacy.append(hint(t('버그 제보는 동의 후 전송을 누를 때만 Google 설문지로 보냅니다. 이메일과 표시된 환경 정보는 선택 사항입니다.','Reports go to Google Forms after you agree and press Send report. Email and the displayed system details are optional.')))
   const credits=box(t('출처 및 라이선스','Sources and licenses'),body)
   credits.append(flex(external('Open Audio Stack','https://github.com/open-audio-stack/open-audio-stack-registry'),external('LINE Seed','https://seed.line.me/')))
+  if(env.os==='win'&&env.portable)credits.append(button(t('앱과 글꼴 라이선스 전문','App and font license texts'),()=>send('licenses'),'link'))
   credits.append(hint(t('목록 데이터는 CC0, LINE Seed KR 글꼴은 SIL OFL 1.1로 제공됩니다. 개별 플러그인의 배포 조건은 제작자 페이지에서 확인해 주세요. 목록의 아이콘은 제품 유형을 나타냅니다.','Registry data is CC0. LINE Seed KR is licensed under SIL OFL 1.1. Each plugin has its own terms. List icons represent categories.')))
   const keys=box(t('단축키','Keyboard shortcuts'),body)
   const mod=env.os==='mac'||!env.os&&/Mac/.test(navigator.platform)?'⌘':'Ctrl'

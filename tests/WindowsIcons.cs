@@ -216,7 +216,12 @@ public static class ManagerIconChecks {
     [DllImport("user32")] static extern uint GetGuiResources(IntPtr proc,uint kind);
     [STAThread]
     public static int Main(string[] args){
+        using(var runtime=Tripper.Portable.Open())return CheckScale(args,runtime.DirectoryName);
+    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static int CheckScale(string[] args,string loader){
         try {
+            Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(loader);
             System.Windows.Forms.Application.EnableVisualStyles();
             System.Windows.Forms.Application.SetCompatibleTextRenderingDefault(false);
             var images=Embedded(System.Windows.Forms.Application.ExecutablePath,args[0]);

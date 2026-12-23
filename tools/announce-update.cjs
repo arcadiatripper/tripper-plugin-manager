@@ -8,7 +8,8 @@ const root=path.resolve(__dirname,'..'), repo='arcadiatripper/tripper-plugin-man
 const version=require('../core.js').version
 const build=Number(/CurrentBuild = (\d+);/.exec(fs.readFileSync(path.join(root,'native/windows/ManagerUpdate.cs'),'utf8'))[1])
 const record='manager-update.json', endpoint='repos/'+repo+'/contents/'+record
-const archives=['macOS-universal','Windows-x64'].map(platform=>'tripper-plugin-manager-'+version+'-'+platform+'.zip')
+const {releaseFiles,checkFile}=require('./release-files.cjs')
+const archives=releaseFiles(version)
 const sums='SHA256SUMS.txt'
 const read=file=>fs.readFileSync(file,'utf8')
 const gh=(args,input)=>execFileSync('gh',args,{input,encoding:'utf8',timeout:120000,stdio:['pipe','pipe','inherit']})
@@ -19,7 +20,7 @@ const api=(args,input)=>JSON.parse(gh(['api','--hostname','github.com',...args],
 function testedHashes(){
   const pins=path.join(__dirname,'releases',version)
   const file=pins+'-'+build+'.sha256'
-  assert(fs.existsSync(file),'Missing tested archives for '+version+' build '+build)
+  assert(fs.existsSync(file),'Missing tested files for '+version+' build '+build)
   const current=read(pins+'.sha256')
   assert.equal(current.trim(),read(file).trim(),'The public release pins belong to a different build')
   return current
@@ -35,7 +36,7 @@ function payload(dir,expected){
     const stat=fs.lstatSync(file)
     assert(stat.isFile() && stat.size>=4 && stat.size<=33554432,'Unexpected asset size or type')
     const data=fs.readFileSync(file)
-    assert.equal(data.readUInt32LE(0),0x04034b50,'ZIP header missing')
+    checkFile(name,data,version,build)
     const hash=crypto.createHash('sha256').update(data).digest('hex')
     assert(lines.includes(hash+'  '+name),'Unexpected bytes in '+name)
     fields.push(data.length,hash)
@@ -81,7 +82,7 @@ function run(args){
     assert(release.tagName==='v'+version && release.isDraft===false,'Publish the versioned release first')
     gh(['release','download','v'+version,'--repo','github.com/'+repo,'--dir',dir,...[...archives,sums].flatMap(name=>['--pattern',name])])
     const next=payload(dir,expected)
-    console.log('Verified GitHub release archives',next)
+    console.log('Verified GitHub release files',next)
     const before=published()
     if(!validateUpdate(before.release,next)){console.log('Already announced. No changes required.');return}
     console.log('Previous signed record',before.release)
@@ -89,7 +90,7 @@ function run(args){
     const output=path.join(dir,record)
     execFileSync(process.execPath,[path.join(__dirname,'sign-update.cjs'),path.resolve(key),dir,version,String(build),output],{stdio:'inherit'})
     const data=fs.readFileSync(output)
-    assert.equal(verify(data.toString('utf8')),next,'Signed release does not match tested archives')
+    assert.equal(verify(data.toString('utf8')),next,'Signed release does not match tested files')
     // Compare-and-swap just this file. A concurrent announcement causes the API to reject the write.
     const result=api(['--method','PUT',endpoint,'--input','-'],JSON.stringify({
       branch:'main',sha:before.sha,message:'Announce verified tripper plugin manager '+version+' (build '+build+')',

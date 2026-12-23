@@ -21,7 +21,7 @@ using Map=System.Collections.Generic.Dictionary<string,object>;
 // The compiler is invoked directly, without MSBuild's generated framework attributes.
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 [assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.1.25")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.1.26")]
 
 namespace Tripper {
     internal static class Program {
@@ -31,25 +31,38 @@ namespace Tripper {
             if(!args.SequenceEqual(new[]{"--test","--live"}))return 2;
 #endif
             if(args.Length>0 && args[0]==PluginWorker.Switch)return PluginWorker.Run(args);
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
+            AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto",false);
+            AppContext.SetSwitch("Switch.System.Net.DontEnableSystemDefaultTlsVersions",false);
             if(args.Length==2 && args[0]=="--finish-update" && int.TryParse(args[1],out int oldPid))
                 return ManagerHandoff.Finish(oldPid);
-            if(args.Length==3 && args[0]=="--updated" && int.TryParse(args[2],out int helperPid))
-                Task.Run(()=>ManagerHandoff.OnRestart(args[1],helperPid));
-            return Start(args);
+            try{
+                using(var runtime=Portable.Open())return Start(args,runtime.DirectoryName);
+            }catch(Exception ex){
+                if(!args.Contains("--test")&&!args.Contains("--updated"))MessageBox.Show(
+                    "매니저를 시작할 수 없습니다. 사용자 폴더에 쓸 수 있는지 확인하고 공식 EXE를 다시 받아 주세요.\n"+
+                    "Cannot start the manager. Check access to your user folder and download a fresh copy of the official EXE.","tripper");
+                else Console.Error.WriteLine(ex);
+                return 6;
+            }
         }
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static int Start(string[] args){
+        private static int Start(string[] args,string loaderDirectory){
+            CoreWebView2Environment.SetLoaderDllFolderPath(loaderDirectory);
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
             bool test=Array.IndexOf(args,"--test")>=0;
             using(var mutex=new Mutex(true,test?null:ManagerHandoff.MutexName,out bool unique)){
-                if(!unique){MessageBox.Show("이미 실행 중입니다.  ·  Already running.","tripper");return 0;}
-                try{
-                    using(var window=new Manager(test,test && Array.IndexOf(args,"--live")>=0)){
-                        Application.Run(window);
-                        return window.ExitCode;
-                    }
-                }catch(Exception){if(!test)MessageBox.Show("앱 폴더를 확인해 주세요.  ·  Check the extracted app folder.","tripper");return 6;}
+                if(!unique){
+                    if(!args.Contains("--updated"))MessageBox.Show("이미 실행 중입니다.  ·  Already running.","tripper");
+                    return 0;
+                }
+                if(!test&&!args.Contains("--updated"))ManagerInstall.CollectRestored(Application.ExecutablePath);
+                using(var window=new Manager(test,test && Array.IndexOf(args,"--live")>=0)){
+                    if(args.Length==3 && args[0]=="--updated" && int.TryParse(args[2],out int helperPid))
+                        window.ConfirmRestart=()=>ManagerHandoff.OnRestart(args[1],helperPid);
+                    Application.Run(window);
+                    return window.ExitCode;
+                }
             }
         }
     }
@@ -79,8 +92,9 @@ namespace Tripper {
         string managerEnvelope;
         bool fetchingManager,installingManager,checkingManager,reporting;
         Inventory inventory=new Inventory();
-        bool scanning,pending,closing,started,allowQuit;
+        bool scanning,pending,closing,started,allowQuit,confirmingRestart;
         internal int ExitCode=0;
+        internal Func<bool> ConfirmRestart;
         string SettingsFile {get{return Path.Combine(dataDir,"settings.json");}}
         [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
         static extern int SHGetKnownFolderPath(ref Guid id,uint flags,IntPtr token,out IntPtr path);
@@ -99,8 +113,7 @@ namespace Tripper {
         internal Manager(bool test,bool online){
             testing=test;
             live=test && online;
-            dataDir=test?Path.Combine(Path.GetTempPath(),"tripper-qa-"+Guid.NewGuid().ToString("N")):
-                Path.Combine(Inventory.User,"tripper","PluginManager");
+            dataDir=test?Path.Combine(Path.GetTempPath(),"tripper-qa-"+Guid.NewGuid().ToString("N")):Portable.ProfileRoot;
             Directory.CreateDirectory(dataDir);
             config=ReadSettings();
 #if DOWNLOAD_DESKTOP_TEST
@@ -146,7 +159,7 @@ namespace Tripper {
             }catch(Exception){return new Settings();}
         }
         void Save(){
-            if(testing)return;
+            if(testing||ConfirmRestart!=null)return;
             var temp=SettingsFile+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{
                 File.WriteAllText(temp,json.Serialize(config),new UTF8Encoding(false));
@@ -157,14 +170,14 @@ namespace Tripper {
         }
         async void Open(object sender,EventArgs eventArgs){
             try{
-                string ui=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ui");
-                foreach(string page in new[]{"index.html","app.js","core.js","boot.js","panels.js","transfers.js","report.js","style.css","assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.svg"}){
-                    if(!File.Exists(Path.Combine(ui,page)))throw new FileNotFoundException();
-                }
-                var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(dataDir,"WebView"));
+                string runtimeFolder=null;
+#if PORTABLE_DESKTOP_TEST
+                if(PortableChecks.Missing)runtimeFolder=Path.Combine(Portable.ProfileRoot,"empty-runtime");
+#endif
+                var env=await CoreWebView2Environment.CreateAsync(runtimeFolder,Path.Combine(dataDir,"WebView"));
                 await view.EnsureCoreWebView2Async(env);
                 var core=view.CoreWebView2;
-                core.SetVirtualHostNameToFolderMapping(Domain,ui,CoreWebView2HostResourceAccessKind.Deny);
+                BindResources(core,env);
                 core.Settings.AreDefaultContextMenusEnabled=false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled=false;
                 core.Settings.AreDefaultScriptDialogsEnabled=false;
@@ -190,6 +203,9 @@ namespace Tripper {
                     }
                 };
                 core.Navigate(Home);
+#if PORTABLE_DESKTOP_TEST
+                if(!testing){await ExerciseProfile();return;}
+#endif
 #if DOWNLOAD_DESKTOP_TEST
                 if(testing&&live){await ExerciseDownloads();return;}
 #endif
@@ -200,7 +216,7 @@ namespace Tripper {
                     ExitCode=2;
                     for(int i=0;i<180 && !IsDisposed;i++){
                         await Task.Delay(100);
-                        if(!started||scanning)continue;
+                        if(!started||scanning||ConfirmRestart!=null)continue;
                         var result=await core.ExecuteScriptAsync(@"(() => {
                             if(!installed||!env.test||env.os!=='win'||tab!=='all')return false
                             if(env.installer?.id!==TPM.ids.grain||env.installer.bundle!=='flipper.vst3'||!env.installer.status)return false
@@ -229,12 +245,12 @@ namespace Tripper {
                 }
             }catch(WebView2RuntimeNotFoundException){
                 ExitCode=3;
-                if(!testing&&MessageBox.Show("Microsoft Edge WebView2 런타임이 필요합니다. Microsoft 다운로드 페이지를 여시겠어요?\nMicrosoft Edge WebView2 is required. Open Microsoft’s download page?",
+                if(!testing&&ConfirmRestart==null&&MessageBox.Show("Microsoft Edge WebView2 런타임이 필요합니다. Microsoft 다운로드 페이지를 여시겠어요?\nMicrosoft Edge WebView2 is required. Open Microsoft’s download page?",
                    "tripper",MessageBoxButtons.YesNo)==DialogResult.Yes)External(RuntimeUrl);
                 Close();
             }catch(Exception){
                 ExitCode=4;
-                if(!testing)MessageBox.Show(Tr("앱 파일과 WebView2 런타임을 확인해 주세요.","Check the app files and WebView2 Runtime."),"tripper");
+                if(!testing&&ConfirmRestart==null)MessageBox.Show(Tr("WebView2 런타임을 확인하고 매니저 EXE를 다시 열어 주세요.","Check WebView2 Runtime and reopen the manager EXE."),"tripper");
                 Close();
             }
         }
@@ -432,16 +448,20 @@ namespace Tripper {
                     "Update and reopen tripper plugin manager "+release.Number+" (build "+release.Build+")?\nYour plug-ins and settings stay in place. Windows may ask for confirmation before opening.");
                 if(MessageBox.Show(this,prompt,"tripper",MessageBoxButtons.YesNo,MessageBoxIcon.Question,
                     MessageBoxDefaultButton.Button2)!=DialogResult.Yes){Emit("managerDone",new{error="cancelled"});return;}
-                plan=ManagerInstall.Create(Path.GetDirectoryName(Application.ExecutablePath));
+                plan=ManagerInstall.Create(Application.ExecutablePath);
+                try{if(!Transfer.TestMarker(plan.Work))throw new IOException();}
+                catch{Emit("managerDone",new{error="location"});return;}
                 installingManager=false;
                 fetchingManager=true;download=new CancellationTokenSource();
                 var token=download.Token;
                 IProgress<long> progress=new Progress<long>(bytes=>{if(fetchingManager)Emit("managerProgress",new{bytes});});
                 var result=await Task.Run(()=>new Transfer(client).Fetch(release.Source,release.Bytes,release.Hash,plan.Work,progress.Report,token));
+                if(quitDecision!=null)await quitDecision.Task;
                 fetchingManager=false;
                 if(closing || token.IsCancellationRequested || result.error!=null){
                     Emit("managerDone",new{error=token.IsCancellationRequested?"cancelled":result.error});return;
                 }
+                if(result.name!=release.FileName){Emit("managerDone",new{error="install"});return;}
                 installingManager=true;
                 Emit("managerProgress",new{installing=true});
                 handedOff=await ManagerHandoff.Begin(plan,managerEnvelope);
@@ -511,8 +531,18 @@ namespace Tripper {
                         ready["prefs"]=config.prefs;ready["test"]=testing;
                         ready["managerVersion"]=ManagerUpdate.CurrentVersion;
                         ready["managerBuild"]=ManagerUpdate.CurrentBuild;
+                        ready["portable"]=true;
+                        ready["restartCheck"]=ConfirmRestart!=null;
                         Emit("ready",ready);
                         await Scan();break;
+                    case "managerReady":
+                        if(started&&!confirmingRestart&&ConfirmRestart!=null){
+                            confirmingRestart=true;
+                            var confirm=ConfirmRestart;
+                            if(!await Task.Run(confirm)){ExitCode=9;Close();return;}
+                            ConfirmRestart=null;
+                        }
+                        break;
                     case "save":
                         string p=Value(msg,"prefs");
                         if(Encoding.UTF8.GetByteCount(p)<=524288 && p.StartsWith("{")){
@@ -554,6 +584,7 @@ namespace Tripper {
                         else Emit("error",new{error="gone"});
                         break;
                     case "export":Export(Value(msg,"text"));break;
+                    case "licenses":ShowLicenses();break;
                 }
             }catch(Exception failure){
                 if(closing)return;

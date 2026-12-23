@@ -4,7 +4,7 @@ on:
     inputs:
       package_sha256:
         type: string
-        description: Optional SHA-256 of the public manager ZIP for an additional desktop test
+        description: Optional SHA-256 of the public portable EXE for an additional desktop test
         default: ''
       plug_ins:
         type: choice
@@ -40,7 +40,7 @@ jobs:
           node tests/beta-files.cjs
       - name: Compile the desktop application and exercise a signed update in an isolated folder
         shell: pwsh
-        run: ./tools/build-windows.ps1 -UpdateTest
+        run: ./tools/build-windows.ps1 -UpdateTest -IconTest
       - name: Test inventory and download the published flipper VST3 into temporary storage
         shell: pwsh
         run: dotnet run --project tests/TransferChecks.csproj -c Release -- --live
@@ -52,29 +52,30 @@ jobs:
           $Run.Refresh()
           if ($Run.ExitCode -ne 0) { throw "WebView2 check failed with exit code $($Run.ExitCode)." }
           Write-Host 'PASS Windows x64 desktop test'
-      - name: Package and test the candidate ZIP
+      - name: Package and relocate the single portable EXE
         shell: pwsh
         run: |
           $line = ./tools/package-windows.ps1
           $line | Set-Content release/SHA256SUMS.txt -Encoding ascii
-          ./tests/on-windows.ps1 -Release release
+          ./tests/on-windows.ps1 -Release release -Restricted
           Get-Content release/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: manager-windows
           path: release/
           if-no-files-found: error
-      - name: Prepare separate Korean manual download with PNG
+      - name: Check the Korean first-run guide and QR code
         shell: pwsh
         run: |
-          $zip = Get-Item release/*-Windows-x64.zip
-          python tools/windows-guide.py $zip.FullName build/manual
+          npm ci --prefix tools/windows-start --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Guide dependencies failed' }
+          npm --prefix tools/windows-start run check
       - uses: actions/upload-artifact@v4
         with:
-          name: manager-windows-manual-ko
-          path: build/manual/
+          name: manager-windows-guide-ko
+          path: docs/00-Windows-Start-KO.png
           if-no-files-found: error
-      - name: Verify and open the published manager ZIP in test mode
+      - name: Verify and open the published portable EXE in test mode
         if: inputs.package_sha256 != ''
         env:
           EXPECTED: ${{ inputs.package_sha256 }}
@@ -82,15 +83,15 @@ jobs:
         run: |
           $source = 'https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/'
           $release = New-Item -Type Directory -Path "$PWD/build/published"
-          foreach ($name in @('tripper-plugin-manager-0.2.1-Windows-x64.zip', 'SHA256SUMS.txt')) {
+          foreach ($name in @('tripper-plugin-manager-0.2.1-Windows-x64.exe', 'SHA256SUMS.txt')) {
             Invoke-WebRequest -Uri ($source + $name) -OutFile (Join-Path $release.FullName $name)
           }
-          $zip = Join-Path $release.FullName 'tripper-plugin-manager-0.2.1-Windows-x64.zip'
-          if ($env:EXPECTED -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $env:EXPECTED) {
+          $image = Join-Path $release.FullName 'tripper-plugin-manager-0.2.1-Windows-x64.exe'
+          if ($env:EXPECTED -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash -ne $env:EXPECTED) {
             throw 'The published package does not match the requested checksum.'
           }
           ./tests/on-windows.ps1 -Release $release.FullName -Live
-      - name: Download, exchange and restore both published versions with the 0.2.0 updater
+      - name: Check the public EXE against the portable client, tested pair and update notice
         if: inputs.package_sha256 != ''
         shell: pwsh
         run: ./tests/published-windows.ps1

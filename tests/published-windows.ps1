@@ -1,31 +1,22 @@
-# Run with the public Windows ZIP and SHA256SUMS.txt in build/published.
+# Exercise the portable updater with a disposable prior build number.
+# No production keys, Windows shell launch or live user settings are required.
 [CmdletBinding()]
-param([string]$Candidate,[string]$Previous)
-$ErrorActionPreference = 'Stop'
+param([string]$Candidate)
+$ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
+if ($Candidate) { $Candidate=(Resolve-Path -LiteralPath $Candidate).Path }
 Set-Location (Split-Path -Parent $PSScriptRoot)
-$InputsForTest = @()
-$AppArguments = @()
-$Folder = 'published'
-if ($Previous -and !$Candidate) {throw 'Supply the candidate release directory first.'}
+$AppArguments=@()
+$Out=Join-Path $PWD 'build/published'
 if ($Candidate) {
-    $InputsForTest = @('--staged',(Resolve-Path -LiteralPath $Candidate).Path)
-    $Folder = 'staged-21'
-    if ($Previous) {
-        $InputsForTest += (Resolve-Path -LiteralPath $Previous).Path
-    }
-    $AppArguments = $InputsForTest
+    $AppArguments=@('--staged',$Candidate)
+    $Out=Join-Path $PWD 'build/staged-portable'
 }
-$Prepared = @(node tests/published.cjs @InputsForTest)
-if ($LASTEXITCODE -ne 0) { throw 'Previous client inputs failed.' }
-$Prepared | Write-Output
-if ($Candidate) {
-    $PreviousInfo = @($Prepared | Where-Object { $_ -match '^Previous build (21|22|23)$' })
-    if ($PreviousInfo.Count -ne 1) {throw 'Unknown previous build.'}
-    $Folder = 'staged-' + $PreviousInfo[0].Split(' ')[2]
-}
-$Out = Join-Path $PWD "build/$Folder"
-$Old = Join-Path $Out 'previous'
+node tests/published.cjs @AppArguments
+if ($LASTEXITCODE -ne 0) { throw 'Expected a Mac ZIP and Windows EXE with matching checksums.' }
+$Source=Get-Content -LiteralPath native/windows/ManagerUpdate.cs -Raw -Encoding utf8
+if ($Source -notmatch 'CurrentBuild = (\d+);') { throw 'Missing build number.' }
+$Source.Replace($Matches[0],"CurrentBuild = $([int]$Matches[1]-1);") | Set-Content -LiteralPath "$Out/PriorPortable.cs" -Encoding utf8
 $Sdk = dotnet --list-sdks | Select-Object -Last 1
 if ($Sdk -notmatch '^([^ ]+) \[(.*)\]$') { throw 'Install a supported .NET SDK first.' }
 $Compiler = Join-Path $Matches[2] ($Matches[1] + '/Roslyn/bincore/csc.dll')
@@ -34,10 +25,10 @@ $Refs = foreach ($Name in @('mscorlib','System','System.Core','System.Net.Http',
                            'System.IO.Compression','System.IO.Compression.FileSystem','System.Web.Extensions','System.Xml')) {
     "/r:$Runtime/$Name.dll"
 }
-$Code = @("$Old/Framework.cs","$Old/ManagerUpdate.cs","$Old/ManagerInstall.cs","$Old/Transfer.cs",'tests/PublishedWindows.cs')
-$TestExe = Join-Path $Out 'test-previous.exe'
+$Code=@("$Out/PriorPortable.cs",'native/windows/ManagerInstall.cs','native/windows/Transfer.cs','tests/PublishedWindows.cs')
+$TestExe=Join-Path $Out 'test-portable.exe'
 & dotnet $Compiler /nologo /noconfig /nostdlib /warnaserror+ /langversion:7.3 /target:exe /platform:x64 "/out:$TestExe" @Refs @Code
-if ($LASTEXITCODE -ne 0) { throw 'Previous updater test compilation failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'Portable updater test compilation failed.' }
 Copy-Item -LiteralPath 'native/windows/tripper plugin manager.exe.config' -Destination "$TestExe.config"
 & $TestExe @AppArguments
-if ($LASTEXITCODE -ne 0) { throw 'Previous Windows updater check failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'Portable Windows updater check failed.' }

@@ -52,14 +52,13 @@ namespace Tripper {
         static readonly Lazy<Dictionary<string,Asset>> known=new Lazy<Dictionary<string,Asset>>(ReadCatalog);
         static Dictionary<string,Asset> ReadCatalog(){
             var offers=new Dictionary<string,Asset>(StringComparer.Ordinal);
-            var beta=PluginPackage.Flipper;
+            var beta=PluginPackage.SamplerBeta;
             offers[beta.Hash]=new Asset{os="win",url=beta.Source.AbsoluteUri,size=beta.Size,hash=beta.Hash};
             // Old download history has no native receipt. Recover a launch
             // action only when the original asset is in this build's snapshot.
             try{
-                var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ui","assets","catalog.js");
-                if(new FileInfo(path).Length>4*1024*1024)return offers;
-                string input=File.ReadAllText(path,Encoding.UTF8).Trim();
+                string input=Portable.Text("ui/assets/catalog.js").Trim();
+                if(input.Length>4*1024*1024)return offers;
                 const string prefix="const bundled=";
                 if(!input.StartsWith(prefix,StringComparison.Ordinal)||!input.EndsWith(";",StringComparison.Ordinal)||
                    PluginPackage.Digest(Encoding.UTF8.GetBytes(input))!=CatalogHash)return offers;

@@ -4,13 +4,13 @@
 
 [다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1) · [시작하기 · Getting started](docs/START.md) · [버그 제보 · Report a bug](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
 
-**Windows 0.2.0 연결 오류**가 있으면 기존 앱을 종료하고 [0.2.1 Windows ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) 전체를 새 폴더에 풀어 실행하세요. 기존 설정과 즐겨찾기는 유지됩니다. 0.2.1부터는 Windows가 지원하는 보안 연결 방식을 사용합니다.
+**Windows 포터블 검토본** · 0.2.1 빌드 26에서는 `tripper-plugin-manager-0.2.1-Windows-x64.exe` 하나를 보관할 위치로 옮겨 여세요. [첫 실행 안내](docs/00-Windows-Start-KO.png)에서 보안 경고와 [flipper 단독 다운로드](https://arcadiatripper.com/ko/flipper/#direct)를 확인할 수 있습니다. 현재 공개된 빌드 25는 ZIP입니다. 공개 전까지 위 링크의 다운로드는 그대로 유지됩니다.
 
 Browse instruments and effects, compare versions and download files. On Windows x64, select **Install** or **Update** for flipper 0.9.0 Beta VST3. For open-source plug-ins, choose **Run installer** or **Open ZIP**, complete the installation, then choose **Rescan after installation**. On Mac, open your download in Finder. Update the app itself separately in **Settings → Updates → Manager update**.
 
 [홈페이지](https://arcadiatripper.com/ko/updater/) · [Website](https://arcadiatripper.com/en/updater/)
 
-If Windows 0.2.0 cannot connect, quit it and extract the [Windows 0.2.1 ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) into a fresh folder. Your settings and favorites carry over. The new Windows build uses the operating system's TLS defaults.
+**Windows portable preview** · Build 26 runs from a single EXE. The public build 25 is still a ZIP. When moving from a ZIP build, close it and open the new EXE from a separate location. Your settings and favorites stay with your Windows account.
 
 앱 오른쪽 아래 또는 **설정 → 정보 → 버그 제보**에서 문제를 알려 주세요. 이메일과 환경 정보는 선택 사항입니다.
 
@@ -19,7 +19,7 @@ Choose **Report a bug** in the lower-right corner or under **Settings → About*
 ## Platforms
 
 - macOS 12.3 or newer, Universal. The build is ad hoc signed and has no Apple notarization.
-- Windows 10/11 x64, .NET Framework 4.8 and Edge WebView2 Runtime. The build is unsigned. Extract the full ZIP and open `tripper plugin manager.exe` from its folder.
+- Windows 10/11 x64, .NET Framework 4.8 and Edge WebView2 Runtime. The build is unsigned. Double-click the portable EXE. The app stores preferences, WebView data and a verified loader cache in the local user profile.
 
 ## Build and check
 
@@ -44,12 +44,17 @@ sh tools/build-mac.sh
 
 ### Windows
 
-Use PowerShell and a .NET SDK. The script retrieves the pinned reference assemblies and WebView2 SDK from NuGet, verifies the package hashes, and creates `build/windows`. The managed tests require the .NET 10 SDK. The desktop test also needs WebView2 Runtime.
+Use PowerShell 7, Node.js 20 or later and a .NET SDK. The script retrieves the pinned reference assemblies and WebView2 SDK from NuGet, verifies the package hashes, and creates `build/windows`. The managed tests require the .NET 10 SDK. The desktop test also needs WebView2 Runtime.
 
 ```powershell
-.\tools\build-windows.ps1 -Test -UpdateTest
+.\tools\build-windows.ps1 -Test -UpdateTest -PortableTest
+$line = .\tools\package-windows.ps1 -Destination release/review
+$line | Set-Content release/review/SHA256SUMS.txt -Encoding ascii
+.\tests\on-windows.ps1 -Release release/review -Restricted
 dotnet run --project tests/TransferChecks.csproj -c Release
 ```
+
+Use a fresh output folder for each candidate. Run `-InteractiveUpdate` separately for a supervised launch and cancellation rehearsal. The mock notice uses an ephemeral key. For the Windows guide, run `npm ci --ignore-scripts --prefix tools/windows-start` then `npm --prefix tools/windows-start run generate`.
 
 On a Mac with the .NET 10 SDK, `sh tools/build-windows.sh` and `sh tests/windows.sh` build the Windows package and check the managed code and PE files. Run the desktop tests on Windows.
 

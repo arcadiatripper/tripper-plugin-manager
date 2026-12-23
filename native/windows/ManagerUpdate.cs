@@ -10,7 +10,7 @@ namespace Tripper {
     // The signed record has a fixed field order and contains no executable commands or paths.
     internal sealed class ManagerUpdate {
         internal const string CurrentVersion = "0.2.1";
-        internal const int CurrentBuild = 25;
+        internal const int CurrentBuild = 26;
         internal const string Feed = "https://raw.githubusercontent.com/arcadiatripper/tripper-plugin-manager/main/manager-update.json";
         internal const string PublicKey = "BDYSs2BgVueXgtSQdHUYxNue/uimDUMXLnbue1WU8PlYErzHncb1fchnpNEt51+HgeHgniuOuNuuqh1GFresHz8=";
         internal const string AppName = "tripper plugin manager.exe";
@@ -18,8 +18,8 @@ namespace Tripper {
         internal readonly int Build;
         internal readonly long Bytes;
         internal bool Available { get { return Build>CurrentBuild; } }
-        internal string Folder { get { return "tripper-plugin-manager-"+Number+"-Windows-x64"; } }
-        internal Uri Source { get { return new Uri("https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v"+Number+"/"+Folder+".zip"); } }
+        internal string FileName { get { return "tripper-plugin-manager-"+Number+"-Windows-x64.exe"; } }
+        internal Uri Source { get { return new Uri("https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v"+Number+"/"+FileName); } }
         private ManagerUpdate(string number,int build,long bytes,string hash){
             Number=number;Build=build;Bytes=bytes;Hash=hash;
         }

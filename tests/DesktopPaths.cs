@@ -36,12 +36,12 @@ class DesktopPaths {
         string trial=Path.Combine("build","updates-test");
         var release=ManagerUpdate.Verified(File.ReadAllText(Path.Combine(trial,"trial.json")),File.ReadAllText(Path.Combine(trial,"trial.txt")).Trim());
         Check(release!=null && release.Available,"signed fixture");
-        string zip=Path.Combine(trial,release.Folder+".zip");
-        using(var client=new HttpClient(new Mock(zip))){
+        string image=Path.Combine(trial,release.FileName);
+        using(var client=new HttpClient(new Mock(image))){
             var transfer=new Transfer(client);
             for(int i=0;i<2;i++){
                 var saved=transfer.Fetch(release.Source,release.Bytes,release.Hash,dir,n=>{},CancellationToken.None).GetAwaiter().GetResult();
-                Check(saved.error==null && saved.name==release.Folder+(i==0?"":" (1)")+".zip","deep download");
+                Check(saved.error==null && saved.name==Path.GetFileNameWithoutExtension(release.FileName)+(i==0?"":" (1)")+".exe","deep download");
                 Check(Transfer.InternetMarked(Path.Combine(dir,saved.name)),"Internet mark survived publish");
             }
         }
@@ -49,9 +49,9 @@ class DesktopPaths {
         string home=Path.Combine(root,new string('m',Math.Max(1,182-root.Length-1)));
         Directory.CreateDirectory(home);
         File.Copy(app,Path.Combine(home,ManagerUpdate.AppName));
-        var plan=ManagerInstall.Create(home);
-        File.Copy(zip,NativePath.Extended(Path.Combine(plan.Work,release.Folder+".zip")));
-        Check(NativePath.Display(Path.Combine(plan.Pending,ManagerUpdate.AppName)).Length>=260,"deep staging");
+        var plan=ManagerInstall.Create(Path.Combine(home,ManagerUpdate.AppName));
+        File.Copy(image,NativePath.Extended(Path.Combine(plan.Work,release.FileName)));
+        Check(NativePath.Display(plan.Package(release)).Length>=260,"deep staging");
         plan.Prepare(release,Transfer.MarkInternet);
         bool cancelled=false;
         try{

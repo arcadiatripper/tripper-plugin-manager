@@ -9,7 +9,7 @@ using Tripper;
 
 // Desktop CLR tests. Nothing in this file is included in the shipped application.
 internal static class PluginChecks {
-    static readonly PluginPackage p=PluginPackage.Flipper;
+    static readonly PluginPackage p=PluginPackage.SamplerBeta;
     static readonly string home=AppDomain.CurrentDomain.BaseDirectory;
     static byte[] archive;
     static int checks;

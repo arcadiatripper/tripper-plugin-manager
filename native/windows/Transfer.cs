@@ -30,7 +30,7 @@ namespace Tripper {
     }
     internal static class Sources {
         // The beta is a prerelease and is absent from GitHub's /releases/latest.
-        internal const string FlipperReleases="https://api.github.com/repos/arcadiatripper/flipper-sampler/releases?per_page=20";
+        internal const string SamplerReleases="https://api.github.com/repos/arcadiatripper/flipper-sampler/releases?per_page=20";
         internal static readonly Dictionary<string,string> Feeds=new Dictionary<string,string>{
             {"grain","https://api.github.com/repos/arcadiatripper/flipper-sampler/releases/latest"},
             {"oas","https://open-audio-stack.github.io/open-audio-stack-registry/"},
@@ -176,7 +176,7 @@ namespace Tripper {
             if(!Sources.Https(url)||limit<=0||limit>=2147483648L ||
               (asset?(name==null || directory==null || !Regex.IsMatch(hash,@"\A[0-9a-f]{64}\z")):
                 ((!notice&&!Sources.Feeds.ContainsValue(url.AbsoluteUri)&&!(limit==2048&&url.OriginalString==ManagerUpdate.Feed)
-                 &&!(limit==1048576&&url.OriginalString==Sources.FlipperReleases))||directory!=null)))return Fail("invalid");
+                 &&!(limit==1048576&&url.OriginalString==Sources.SamplerReleases))||directory!=null)))return Fail("invalid");
             string temp=null;
             bool writing=false;
             // Disposing a stalled HTTP stream can surface as I/O failure instead

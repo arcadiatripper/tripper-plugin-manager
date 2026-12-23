@@ -28,7 +28,7 @@ namespace Tripper {
             string root=Path.Combine(TrialHome,TrialName,"Common Files");
             if(Directory.Exists(root))throw new IOException("Use a fresh test root");
             Directory.CreateDirectory(root);
-            var plan=new PluginInstall(PluginPackage.Flipper,root);
+            var plan=new PluginInstall(PluginPackage.SamplerBeta,root);
             for(int n=0;n<Inventory.Standard.Length;n++)
                 Inventory.Standard[n]=n==0?plan.Library:Path.Combine(root,"unused-"+n);
             if(UpgradeTrial){

@@ -71,12 +71,7 @@ class PortableTests {
     }
     static async Task Run(string dir){
         var exe="build/windows/tripper plugin manager.exe";
-        Check(File.Exists(exe+".config"),"configuration matches the executable name");
-        var switches=System.Xml.Linq.XDocument.Load(exe+".config").Root.Element("runtime")
-            .Element("AppContextSwitchOverrides").Attribute("value").Value.Split(';');
-        Check(switches.Contains("Switch.System.Net.DontEnableSchUseStrongCrypto=false") &&
-              switches.Contains("Switch.System.Net.DontEnableSystemDefaultTlsVersions=false"),"OS TLS defaults in shipped config");
-        Check(Directory.GetFiles("build/windows","*.exe").Length==1,"one Windows launcher");
+        Check(Directory.GetFileSystemEntries("build/windows").Length==1&&File.Exists(exe),"only one Windows executable");
         using(var stream=File.OpenRead(exe))
         using(var pe=new PEReader(stream)){
             Check(pe.PEHeaders.CoffHeader.Machine==Machine.Amd64,"x64");
@@ -94,13 +89,40 @@ class PortableTests {
             }),"Windows executable targets .NET Framework 4.8");
             Check(md.GetString(md.GetAssemblyDefinition().Name)=="tripper plugin manager","assembly name");
             Check(md.GetString(md.GetModuleDefinition().Name)==Path.GetFileName(exe),"module name");
-            var refs=md.AssemblyReferences.Select(r=>md.GetString(md.GetAssemblyReference(r).Name));
-            foreach(string dll in new[]{"Microsoft.Web.WebView2.Core","Microsoft.Web.WebView2.WinForms"}){
-                Check(refs.Contains(dll)&&File.Exists("build/windows/"+dll+".dll"),dll);
+            var resources=md.ManifestResources.Select(r=>md.GetManifestResource(r)).ToDictionary(r=>md.GetString(r.Name));
+            Check(resources.Count==22,"portable resource count");
+            byte[] Content(string name){
+                var file=resources["tripper/"+name];
+                var dir=pe.PEHeaders.CorHeader.ResourcesDirectory;
+                var block=pe.GetSectionData(dir.RelativeVirtualAddress+(int)file.Offset).GetReader();
+                int length=block.ReadInt32();
+                using(var input=new GZipStream(new MemoryStream(block.ReadBytes(length)),CompressionMode.Decompress))
+                using(var output=new MemoryStream()){
+                    input.CopyTo(output);
+                    return output.ToArray();
+                }
             }
+            foreach(var relative in new[]{"index.html","style.css","core.js","app.js","boot.js","panels.js","report.js","transfers.js",
+                "assets/catalog.js","assets/catalog-ko.js","assets/tripper.svg","assets/flipper.svg","assets/LINESeedKR-Bd.woff2",
+                "assets/LINESeedKR-Rg.woff2","assets/OFL.txt"})
+                Check(Content("ui/"+relative).SequenceEqual(File.ReadAllBytes(relative)),relative);
+            foreach(var name in new[]{"LICENSE.txt","NOTICE.txt","NOTICES.md"})
+                Check(Content("notices/"+name).Length>0,name);
+            foreach(var module in new[]{"WebView2Loader","Microsoft.Web.WebView2.Core","Microsoft.Web.WebView2.WinForms"}){
+                using(var part=new PEReader(new MemoryStream(Content(module+".dll")))){
+                    if(module=="WebView2Loader")Check(part.PEHeaders.CoffHeader.Machine==Machine.Amd64,"x64 loader");
+                    else {
+                        var dll=part.GetMetadataReader();
+                        Check(dll.GetString(dll.GetAssemblyDefinition().Name)==module,module);
+                    }
+                }
+            }
+            var config=System.Xml.Linq.XDocument.Load(new MemoryStream(Content("app.config"))).Root;
+            var switches=config.Element("runtime").Element("AppContextSwitchOverrides").Attribute("value").Value.Split(';');
+            Check(switches.Contains("Switch.System.Net.DontEnableSchUseStrongCrypto=false") &&
+                switches.Contains("Switch.System.Net.DontEnableSystemDefaultTlsVersions=false"),"OS TLS defaults");
+            Check(config.Descendants("add").Any(node=>(string)node.Attribute("value")=="PerMonitorV2"),"DPI");
         }
-        using(var stream=File.OpenRead("build/windows/WebView2Loader.dll"))
-        using(var pe=new PEReader(stream))Check(pe.PEHeaders.CoffHeader.Machine==Machine.Amd64,"loader");
         string library=Path.Combine(dir,"1");
         string vendor=Path.Combine(library,"VST3","한국어");
         string bundle=Path.Combine(vendor,"Example.vst3","Contents","x86_64-win");
@@ -125,7 +147,7 @@ class PortableTests {
             var native=NativePath.ForWin32(plugin);
             Check(plugin.Length>=260 && NativePath.ForWin32(native)==native,"extended Windows path");
             Check(NativePath.Display(native)==plugin,"normal path for display and Explorer");
-            Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(native).FileVersion=="0.2.1.25","version in a long path");
+            Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(native).FileVersion=="0.2.1.26","version in a long path");
             Check(Transfer.TestMarker(deep),"internet mark in a long path");
             var deepInventory=new Inventory();
             deepInventory.Scan(new[]{Path.Combine(dir,"한국어"),deep},new[]{deep});
@@ -255,51 +277,104 @@ class PortableTests {
     static void ReplacementChecks(string temp){
         var candidate=Path.Combine("build","updates-test",ManagerUpdate.AppName);
         if(!File.Exists(candidate)){Console.WriteLine("Use tests/windows.sh or tools/build-windows.ps1 -UpdateTest for replacement checks.");return;}
-        var home=Path.Combine(temp,"manager room");
+        var home=Path.Combine(temp,"한국어 manager room");
         Directory.CreateDirectory(Path.Combine(home,"ui"));
-        string exe=Path.Combine(home,ManagerUpdate.AppName),html=Path.Combine(home,"ui","index.html"),keep=Path.Combine(home,"START.md");
-        File.WriteAllText(exe,"old");File.WriteAllText(html,"old UI");File.WriteAllText(keep,"personal file");
-        var plan=ManagerInstall.Create(home);
-        var zipdir="tripper-plugin-manager-0.2.1-Windows-x64";
-        string archive=Path.Combine(plan.Work,zipdir+".zip");
-        using(var file=File.Create(archive))
-        using(var zip=new ZipArchive(file,ZipArchiveMode.Create)){
-            var path=Path.GetFullPath("build/windows");
-            foreach(var fileName in Directory.GetFiles(path,"*",SearchOption.AllDirectories)){
-                var name=Path.GetRelativePath(path,fileName).Replace('\\','/');
-                zip.CreateEntryFromFile(name==ManagerUpdate.AppName?candidate:fileName,zipdir+"/"+name);
-            }
-            zip.CreateEntryFromFile(html,zipdir+"/START.md");
-        }
+        string exe=Path.Combine(home,"내 매니저 (1).exe"),html=Path.Combine(home,"ui","index.html"),keep=Path.Combine(home,"settings.json");
+        File.WriteAllText(exe,"old");File.WriteAllText(html,"unrelated");File.WriteAllText(keep,"personal file");
+        var plan=ManagerInstall.Create(exe);
         using(var signer=ECDsa.Create(ECCurve.NamedCurves.nistP256)){
             var point=signer.ExportParameters(false).Q;
             var key=Convert.ToBase64String(new byte[]{4}.Concat(point.X).Concat(point.Y).ToArray());
-            var release="tripper-manager-v1|0.2.1|26|123|"+new string('e',64)+"|"+new FileInfo(archive).Length+"|"+ManagerInstall.Digest(archive);
+            var release="tripper-manager-v1|0.2.1|27|123|"+new string('e',64)+"|"+new FileInfo(candidate).Length+"|"+ManagerInstall.Digest(candidate);
             var signature=Convert.ToBase64String(signer.SignData(Encoding.UTF8.GetBytes(release),HashAlgorithmName.SHA256));
             var envelope=JsonSerializer.Serialize(new{release,signature});
             var update=ManagerUpdate.Verified(envelope,key);
             Check(update!=null && update.Available,"trusted fixture");
+            Check(ManagerUpdate.Verified(envelope)==null,"reject trial signature");
+            var archive=plan.Package(update);
+            File.Copy(candidate,archive);
             int marked=0;
             plan.Prepare(update,f=>marked++);
-            Check(marked>=15,"all manager files marked");
+            Check(marked==1,"only the new EXE is marked");
             bool refused=false;
-            try{plan.Apply(()=>{throw new IOException("simulate launch refusal");});}catch(IOException){refused=true;}
-            Check(refused && File.ReadAllText(exe)=="old" && File.ReadAllText(html)=="old UI","executable and UI rollback");
-            Check(!File.Exists(Path.Combine(home,"ui","boot.js")),"new files removed on rollback");
-            var next=ManagerInstall.Create(home);
-            File.Copy(archive,Path.Combine(next.Work,zipdir+".zip"));
+            try{plan.Apply(()=>{throw new System.ComponentModel.Win32Exception(1223);});}
+            catch(System.ComponentModel.Win32Exception e){refused=e.NativeErrorCode==1223;}
+            Check(refused && File.ReadAllText(exe)=="old" && !File.Exists(plan.Previous),"system cancellation restores original");
+            File.Copy(exe,plan.Helper);
+            plan.Restored();
+            File.WriteAllText(plan.Previous,"never discard a backup");
+            ManagerInstall.CollectRestored(exe);
+            Check(File.Exists(plan.Helper)&&File.ReadAllText(plan.Previous)=="never discard a backup","cleaner refuses pending recovery");
+            File.Delete(plan.Previous);
+            File.WriteAllText(plan.Helper,"changed by the user");
+            ManagerInstall.CollectRestored(exe);
+            Check(File.Exists(plan.Helper),"cleaner ignores mismatched helper");
+            File.Copy(exe,plan.Helper,true);
+            ManagerInstall.CollectRestored(exe);
+            Check(!Directory.Exists(plan.Work)&&File.ReadAllText(exe)=="old","clean up verified helper on next launch");
+            var broken=ManagerInstall.Create(exe);
+            File.Copy(candidate,broken.Package(update));
+            broken.Prepare(update,f=>{});
+            bool noUI=false;
+            try{broken.Apply(()=>{throw new IOException("No first render");});}
+            catch(IOException e){noUI=e.Message=="No first render";}
+            Check(noUI&&File.ReadAllText(exe)=="old"&&!File.Exists(broken.Previous),"startup error restores original");
+            var conflict=ManagerInstall.Create(exe);
+            File.Copy(candidate,conflict.Package(update));
+            conflict.Prepare(update,f=>{});
+            bool recovery=false;
+            try{conflict.Apply(()=>{File.WriteAllText(exe,"independent file");throw new IOException();});}
+            catch(IOException e){recovery=e.Message.Contains("Recovery file");}
+            conflict.DiscardDownloads();
+            Check(recovery&&File.ReadAllText(exe)=="independent file"&&File.ReadAllText(conflict.Previous)=="old",
+                "never erase a competing change or the recovery file");
+            File.Move(conflict.Previous,exe,true);
+            File.SetAttributes(exe,FileAttributes.ReadOnly);
+            bool readOnly=false;
+            try{ManagerInstall.Create(exe);}catch(UnauthorizedAccessException){readOnly=true;}
+            finally{File.SetAttributes(exe,FileAttributes.Normal);}
+            Check(readOnly&&File.ReadAllText(exe)=="old","read-only EXE offers manual recovery");
+            var mismatched=ManagerInstall.Create(exe);
+            var wrongBuild=release.Replace("|27|","|28|");
+            var wrongSignature=Convert.ToBase64String(signer.SignData(Encoding.UTF8.GetBytes(wrongBuild),HashAlgorithmName.SHA256));
+            var metadata=ManagerUpdate.Verified(JsonSerializer.Serialize(new{release=wrongBuild,signature=wrongSignature}),key);
+            File.Copy(candidate,mismatched.Package(metadata));
+            bool versionRejected=false;
+            try{mismatched.Prepare(metadata,f=>throw new Exception("wrong build marked"));}
+            catch(InvalidDataException){versionRejected=true;}
+            Check(versionRejected,"correct hash but incorrect signed build metadata");
+            var next=ManagerInstall.Create(exe);
+            File.Copy(candidate,next.Package(update));
             next.Prepare(update,f=>{});
-            next.Apply(()=>Check(ManagerInstall.Digest(exe)==ManagerInstall.Digest(candidate),"new executable placed last"));
-            Check(File.ReadAllText(keep)=="personal file" && File.ReadAllText(Path.Combine(next.Previous,ManagerUpdate.AppName))=="old","preserve other files");
+            next.Apply(()=>Check(ManagerInstall.Digest(exe)==ManagerInstall.Digest(candidate),"replacement under renamed path"));
+            Check(File.ReadAllText(keep)=="personal file" && File.ReadAllText(html)=="unrelated" &&
+                  File.ReadAllText(next.Previous)=="old","preserve settings and unrelated data");
             next.DiscardDownloads();
+            Check(!File.Exists(next.Previous),"confirmed backup cleanup");
             var name=Path.Combine("build","updates-test");
             File.WriteAllText(Path.Combine(name,"trial.txt"),key);
             File.WriteAllText(Path.Combine(name,"trial.json"),envelope);
-            File.Copy(archive,Path.Combine(name,zipdir+".zip"),true);
-            using(var change=File.OpenWrite(archive))change.WriteByte(0);
+            File.Copy(candidate,Path.Combine(name,update.FileName),true);
+            var damaged=ManagerInstall.Create(exe);
+            var stage=damaged.Package(update);
+            File.Copy(candidate,stage);
+            using(var change=File.OpenWrite(stage))change.WriteByte(0);
             bool rejected=false;
-            try{plan.Prepare(update,f=>{});}catch(InvalidDataException){rejected=true;}
-            Check(rejected,"rehash before extraction");
+            try{damaged.Prepare(update,f=>{});}catch(InvalidDataException){rejected=true;}
+            Check(rejected,"corrupt update blocked");
+            File.Copy(candidate,stage,true);
+            damaged.Prepare(update,f=>{});
+            using(var change=File.OpenWrite(stage))change.WriteByte(0);
+            rejected=false;
+            try{damaged.Apply(()=>throw new Exception("modified bytes reached launch"));}catch(InvalidDataException){rejected=true;}
+            Check(rejected&&ManagerInstall.Digest(exe)==update.Hash,"rehash before exchange");
+            var moved=ManagerInstall.Create(exe);
+            File.Copy(candidate,moved.Package(update));
+            moved.Prepare(update,f=>{});
+            File.WriteAllText(exe,"user edited the original");
+            rejected=false;
+            try{moved.Apply(()=>throw new Exception("changed original overwritten"));}catch(InvalidDataException){rejected=true;}
+            Check(rejected&&File.ReadAllText(exe)=="user edited the original","do not overwrite another update");
         }
     }
     static void UpdateChecks(){
@@ -307,7 +382,7 @@ class PortableTests {
         var key=Fixture("public.txt");
         var release=ManagerUpdate.Verified(Fixture("new.json"),key);
         Check(release!=null && release.Available && release.Bytes==2049 && release.Hash==new string('d',64),"manager Windows fields");
-        Check(release.Source.AbsoluteUri=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.2/tripper-plugin-manager-0.2.2-Windows-x64.zip","fixed manager location");
+        Check(release.Source.AbsoluteUri=="https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.2/tripper-plugin-manager-0.2.2-Windows-x64.exe","fixed manager location");
         Check(ManagerUpdate.Verified(Fixture("new.json"))==null,"reject unrelated key");
         Check(ManagerUpdate.Verified(Fixture("same-version.json"),key)?.Available==true,"build update");
         Check(ManagerUpdate.Verified(Fixture("current.json"),key)?.Available==false,"no repeat");

@@ -1,36 +1,24 @@
 'use strict'
-// Inputs for the previous native clients. The host ZIP and SHA256SUMS.txt must already be downloaded.
+// The host file and SHA256SUMS.txt are already in build/published.
 const fs=require('node:fs'),path=require('node:path'),{execFileSync}=require('node:child_process')
 const {payload,archives,testedHashes}=require('../tools/announce-update.cjs')
 const version=require('../core.js').version
 const windows=process.platform==='win32'
 if(!windows && process.platform!=='darwin')throw Error('Run on Windows or macOS')
 const staged=process.argv[2]==='--staged'
-if(process.argv.length>2&&(!windows||!staged||!process.argv[3]||process.argv.length>5))throw Error('Expected --staged <release folder> [<prior release folder>] on Windows')
-const sameVersion=staged&&!!process.argv[4]
+if(process.argv.length>2&&(!windows||!staged||!process.argv[3]||process.argv.length!==4))throw Error('Expected --staged <release folder> on Windows')
 const root=path.resolve(__dirname,'..')
-const sources={21:'e6fa5b6ab9effba928fd926737e328c4bc0d984c',22:'574ac8944b64d4113ecb2620f8e28e10f2f76ff4',23:'4cab6b116c1843a3d45a7e4611ddef399a61c8e3'}
-const pin=number=>fs.readFileSync(path.join(root,'tools/releases/0.2.1-'+number+'.sha256'),'utf8')
-const sorted=text=>text.trim().split(/\r?\n/).sort().join('\n')
-const priorSums=sameVersion?sorted(fs.readFileSync(path.join(process.argv[4],'SHA256SUMS.txt'),'utf8')):''
-const start=sameVersion?[22,23].find(n=>sorted(pin(n))===priorSums):21
-if(!start)throw Error('The prior release does not match a tested build')
-const dir=path.join(root,'build',staged?'staged-'+start:'published'),old=path.join(dir,'previous')
-const previous=sources[start]
-const source=windows?'windows':'mac',suffix=windows?'.cs':'.swift'
-const files=['ManagerUpdate','ManagerInstall','Transfer']
-if(!windows)files.push('Inventory')
-fs.mkdirSync(old,{recursive:true})
-for(const file of ['manager-update.json',...files.map(name=>'native/'+source+'/'+name+suffix)]){
-  const bytes=execFileSync('git',['show',previous+':'+file],{cwd:root})
-  fs.writeFileSync(path.join(old,path.basename(file)),bytes)
-}
-if(windows){
-  // Compiling just the updater omits the desktop CLR compatibility switches in Program.cs.
-  const main=execFileSync('git',['show',previous+':native/windows/Program.cs'],{cwd:root,encoding:'utf8'})
-  const attributes=main.split(/\r?\n/).filter(s=>s.startsWith('[assembly:System.Runtime.Versioning.TargetFramework('))
-  if(attributes.length!==(sameVersion?1:0))throw Error('Unexpected previous target framework')
-  fs.writeFileSync(path.join(old,'Framework.cs'),attributes.join('\n')+'\n')
+const dir=path.join(root,'build',staged?'staged-portable':'published')
+fs.mkdirSync(dir,{recursive:true})
+if(!windows){
+  // The Mac installer and signed payload format remain compatible with 0.2.0.
+  const previous='e6fa5b6ab9effba928fd926737e328c4bc0d984c'
+  const old=path.join(dir,'previous')
+  fs.mkdirSync(old,{recursive:true})
+  for(const file of ['manager-update.json',...['ManagerUpdate','ManagerInstall','Transfer','Inventory'].map(name=>'native/mac/'+name+'.swift')]){
+    const bytes=execFileSync('git',['show',previous+':'+file],{cwd:root})
+    fs.writeFileSync(path.join(old,path.basename(file)),bytes)
+  }
 }
 // A staged trial never substitutes local bytes for the public URL in a production check.
 if(!staged){
@@ -38,17 +26,13 @@ if(!staged){
   const url='https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v'+version+'/'+other
   execFileSync(windows?'curl.exe':'curl',['-fsSL','--retry','3',url,'-o',path.join(dir,other)],{stdio:'inherit'})
 }
-const expected=testedHashes()
-const target=payload(staged?path.resolve(process.argv[3]):dir,expected)
+const inputs=staged?path.resolve(process.argv[3]):dir
+// Local, non-publishing rehearsal can precede release pins. The public path
+// always requires the two independently checked-in, build-specific hashes.
+const expected=staged?fs.readFileSync(path.join(inputs,'SHA256SUMS.txt'),'utf8'):testedHashes()
+const target=payload(inputs,expected)
 fs.writeFileSync(path.join(dir,'payload.txt'),target)
-if(sameVersion){
-  const prior=payload(path.resolve(process.argv[4]),pin(start)).split('|')
-  if(version!=='0.2.1'||+prior[2]<=start||prior[6]===target.split('|')[6])throw Error('Expected a new 0.2.1 build')
-  prior[2]=String(start)
-  fs.writeFileSync(path.join(dir,'prior.txt'),prior.join('|'))
-}
-if(staged)console.log('Previous build',start)
-console.log('PASS both',staged?'staged':'published','ZIPs match the tested release')
+console.log('PASS macOS ZIP and Windows EXE match',staged?'local test checksums only':'checked-in release pins')
 if(!windows){
   // Exercise the same fallback paths as the UI when GitHub release metadata is throttled.
   const T=require('../core.js'),assert=require('node:assert/strict')

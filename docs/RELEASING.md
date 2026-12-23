@@ -1,55 +1,42 @@
 # Manager release checks
 
-Manager updates have their own signed release record. The flipper beta files and the third-party catalog cannot trigger a manager update.
+The Windows portable branch is a review build. Building or checking it does not publish an asset or announcement. The current selected digests and signed notice still describe the public ZIP release, 0.2.1 build 25. Do not reuse those hashes for a portable release.
 
-1. Choose a three-component version and a strictly increasing internal build (1–65534). The version must never decrease. Keep the two native ManagerUpdate files, Mac bundle metadata, Windows AssemblyVersion and AssemblyFileVersion, core.js, User-Agent, package checks, fixtures and download links consistent. A release with the same version must still use a higher build to be offered.
-2. Build the two desktop packages. Run the native tests and check the Windows handoff in an isolated folder. Keep the application, notices and quick start guide in a single top-level directory named after the ZIP. Use regular files, no links or extra hidden files. Use the same platform suffixes as this release. Keep the executable names and bundle identifier unchanged.
-3. For the two final ZIPs run `node tools/sign-update.cjs /private/path/key.pem /path/to/zips VERSION BUILD /temporary/manager-update.json`. The private P-256 key must be stored separately, outside the checkout. Only the public key belongs in source. Check that the signed lengths and SHA-256 values match the ZIPs. Keep the previous record available for recovery.
-4. Upload the exact tested files and SHA256SUMS.txt to the official release. Fetch both packages back and verify the contents before publishing manager-update.json at the root of main. Confirm that both desktop hosts accept the published record. A separate Windows approval prompt or a macOS launch restriction can still apply. Never remove operating system security markings.
-5. The app requests the signed record on the chosen schedule or when asked. A user must confirm replacement. Test failure and cancellation on disposable copies. Keep a link to the official downloads for computers where the app cannot be replaced in place.
+## Build the pair
 
-The signed UTF-8 payload is `tripper-manager-v1|VERSION|BUILD|MAC_BYTES|MAC_SHA256|WIN_BYTES|WIN_SHA256`. It contains no URLs or commands. The JSON envelope holds the payload as `release` and the Base64-encoded P-256/SHA-256 signature in IEEE P1363 format as `signature`. A lost key requires manual redistribution with a new trust anchor.
+Keep the public three-part version and increasing build number consistent across core.js, both ManagerUpdate files, both native binaries, the Mac bundle, fixtures, guides and workflows. The build must increase even if the version is unchanged. This preview uses 0.2.1 build 26. A distribution version and date require a separate decision.
 
-## Publishing the announcement from the signing Mac
+- macOS keeps `tripper-plugin-manager-VERSION-macOS-universal.zip`. The Mac workflow builds both architectures, checks the extracted application and retains its own Korean startup guide and notices.
+- Windows uses `tripper-plugin-manager-VERSION-Windows-x64.exe`. The button should serve this file directly. The separate guide [00-Windows-Start-KO.png](00-Windows-Start-KO.png) goes beside the button on the website. A ZIP wrapper used to transport a CI artifact is never the Windows release file. The archived `tools/windows-guide.py` and `tools/legacy` apply only to older ZIP builds.
+- The first move from a Windows ZIP client is manual. Close the previous manager, put the EXE in a different location and open it. Repoint shortcuts. Announcements cannot change the older client's hard-coded ZIP URL. Keep this warning on download pages and in release notes. No change is needed to the Mac URL.
 
-For 0.2.1, preserve the [build 22 digests](../tools/releases/0.2.1-22.sha256). Before announcing build 25, check that `tools/releases/0.2.1-25.sha256` and [the selected release](../tools/releases/0.2.1.sha256) both describe the same two archives at the public v0.2.1 URLs. The signing helper checks these pins on disk against the public bytes. Never sign an old ZIP as a newer build. The manager uses the exact public tag, including for GitHub pre-releases. The GitHub release and the signed in-app notice are separate. The previous record stays in place until signing succeeds. A manual 0.2.1 installation can safely read that older announcement.
-
-Use a current checkout of `main`, Node.js 20 or later and GitHub CLI signed in to the release repository. Run the first two commands to verify both published downloads and the existing announcement. Run the final command when ready to announce the update. Replace the example path with the existing owner-only P-256 key file outside the repository. Keep private keys off GitHub and out of chat.
-
-```sh
-git pull --ff-only
-node tools/announce-update.cjs --check
-node tools/announce-update.cjs --publish "/private/path/key.pem"
-```
-
-The helper downloads both ZIPs and SHA256SUMS.txt, matches them to the checked-in hashes, verifies the previous record and runs the existing local signer. It updates only `manager-update.json` on main, then reads it back. A changed record or a build conflict stops publication. A repeat of the same release is a no-op. Public caches may take a few minutes to refresh.
-
-On Windows 0.2.0 the affected TLS defaults can prevent retrieval of the announcement itself. The old updater can also fail to save files deep in a directory tree. Extract the entire Windows ZIP into a new folder directly under Downloads for a manual upgrade. To test the notice on a disposable 0.2.0 copy, close the running manager and copy the 0.2.1 `tripper plugin manager.exe.config` beside the old executable in a short test path. Check under **Settings → Updates** and confirm that the offered version and download size match before accepting. Keep Windows launch confirmation enabled.
-
-## Checking the previous clients after signing
-
-After the public cache refreshes, run these optional checks from the updated repository. They start the two read-only GitHub Actions workflows on GitHub-hosted machines. No signing key is needed on either runner.
-
-```sh
-gh workflow run windows.yml --ref main -f package_sha256="$(awk '/Windows-x64.zip$/ {print $1}' tools/releases/0.2.1.sha256)"
-gh workflow run mac.yml --ref main -f package_sha256="$(awk '/macOS-universal.zip$/ {print $1}' tools/releases/0.2.1.sha256)"
-```
-
-The exchange steps compile the updater from the commit that announced 0.2.0 and check both public ZIPs in temporary directories. After signing, look for **PASS production notice for 0.2.1** on both platforms. Before signing or while a cache still serves 0.2.0, the log explicitly says **using test-only notice**. That path uses a temporary key and also verifies that the production key rejects the test notice. A passing trial alone does not confirm delivery of the real announcement. The app launch prompts on personal devices still need separate interactive checks.
-
-The Mac published-package job also downloads flipper, Dexed and Surge XT (about 487 MB total) to temporary storage. It verifies each file without opening it. The last step still requires an online catalog refresh. If a shared runner hits a GitHub API limit, check the quota diagnostic and wait for the reset before retrying that check. The transfer and rollback results are logged separately.
-
-## Packaging and testing
-
-For a local 0.2.1 trial, keep both ZIPs and SHA256SUMS.txt for build 22 in `release`. Put the tested build 25 files in `release/build-25`. Pin the tested pairs in the candidate checkout first. These commands check the candidate with the original 0.2.0 and 0.2.1 updaters in temporary folders.
+Run these checks in PowerShell 7 from the repo. Use a new output directory each time.
 
 ```powershell
-./tests/published-windows.ps1 -Candidate release/build-25
-./tests/published-windows.ps1 -Candidate release/build-25 -Previous release
-./tests/published-windows.ps1 -Candidate release/build-25 -Previous release/build-23
-./tests/on-windows.ps1 -Release release/build-25 -Live
+node tests/core.cjs
+node tests/announcement.cjs
+node tests/beta-files.cjs
+./tools/build-windows.ps1 -PortableTest -IconTest -UpdateTest
+dotnet run --project tests/TransferChecks.csproj -c Release -- --idle --live
+$line = ./tools/package-windows.ps1 -Destination release/review
+$line | Set-Content release/review/SHA256SUMS.txt -Encoding ascii
+./tests/on-windows.ps1 -Release release/review -Live -Restricted
 ```
 
-The first three trials use temporary test signatures and simulate cancelling the final launch. The third is optional and requires the build 23 test archives. They compare every installed runtime file and verify rollback. The last command starts a separate copy in test mode. These checks never approve an operating system prompt or change an existing installation.
+Run `-InteractiveUpdate` twice with a person at the computer, once declining launch and once accepting it if the source is trusted. Check that the original filename, Internet mark, settings and neighboring files survive. A successful handoff waits for the new WebView before deleting the backup. A cancelled handoff restores the original executable. Its locked helper is reclaimed on the next launch. If recovery encounters a changed or locked destination, keep the backup path reported by the app. Never remove Internet marks or change system policy to make these checks pass.
 
-Run `./tools/build-windows.ps1 -Test -UpdateTest` followed by `./tools/package-windows.ps1 -Destination release/build-25` in PowerShell 7. Use a new directory per build to retain old ZIPs. The archive uses the flat list of entries expected by the previous Windows updater. The Mac manager workflow builds and checks a Universal ZIP. Use the optional `intel=true` workflow input for Intel hardware. Pin the verified final SHA256SUMS.txt in both `tools/releases/VERSION-BUILD.sha256` and `tools/releases/VERSION.sha256` before announcing a release. Run each platform workflow with its `package_sha256` input to exercise the actual published archives. Use `node tests/announcement.cjs` for local checks that do not publish anything.
+Use the [Windows plug-in checklist](PLUGIN-INSTALL.md) separately. Neither the flipper beta nor the catalog can update the manager. macOS uses `sh tests/mac.sh` and the Universal Mac workflow. Run the optional Intel check when an Intel host is available.
+
+## Rehearse locally
+
+Put the exact final Mac ZIP, Windows EXE and a combined ASCII `SHA256SUMS.txt` with two lines in a new folder. Each line is a lowercase SHA-256 digest, two spaces, and the basename. Run `./tests/published-windows.ps1 -Candidate release/pair`. This validates only the local pair with an ephemeral notice and a simulated earlier portable client. It does not test a public update or authorize publication.
+
+## Only after release approval
+
+1. Freeze both final, tested files. If packaging or code signing changes a byte, repeat validation and compute the hashes on the final bytes. Keep previous release files and checksums available for recovery. Record the new two-line checksum list as both `tools/releases/VERSION-BUILD.sha256` and `tools/releases/VERSION.sha256`. Do not modify historic build-specific pins.
+2. Publish the exact tested assets and `SHA256SUMS.txt` to the approved version tag. Download them again. Run each workflow with its `package_sha256` input set to that platform's expected digest. Windows tests the portable updater under a disposable previous build number. macOS checks the legacy updater. A test-only notice is possible while the actual notice still describes an older release.
+3. On the signing Mac, use the approved source revision with Node.js 20+ and GitHub CLI. Run `node tools/announce-update.cjs --check` to compare the public pair against the pinned release, verify the current announcement and check ordering. This reads public data only. The production signing key stays outside the checkout with owner-only permissions.
+4. Only after explicit authorization to announce, run `node tools/announce-update.cjs --publish "/private/path/key.pem"`. This invokes `tools/sign-update.cjs` locally and conditionally updates only `manager-update.json` on main. Never share a private key in chat or CI. A changed record, mismatched hashes, duplicate release or build conflict stops the write.
+5. Repeat the published checks until the exact production announcement is observed. A trial notice or cached previous announcement does not establish delivery. Verify the actual offer and restart on both systems. Publish the direct EXE link, first-run guide, update instructions and manual migration note together.
+
+The signed UTF-8 payload remains `tripper-manager-v1|VERSION|BUILD|MAC_BYTES|MAC_SHA256|WIN_BYTES|WIN_SHA256`. The final two fields are the length and digest of the EXE. There are no commands or URLs in the signed payload. Its JSON envelope holds `release` and a Base64 P-256/SHA-256 signature in IEEE P1363 format as `signature`. This authenticates the update record independently of the operating system's executable-signing mechanism.

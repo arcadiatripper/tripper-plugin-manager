@@ -15,8 +15,8 @@ namespace Tripper {
             internal readonly int Size;
             internal Part(string path,int size,string hash){Path=path;Size=size;Hash=hash;}
         }
-        internal static readonly PluginPackage Flipper=new PluginPackage(
-            "arcadiatripper/flipper-sampler","flipper","tripper","0.9.0","v0.9.0-beta",Sources.FlipperReleases,
+        internal static readonly PluginPackage SamplerBeta=new PluginPackage(
+            "arcadiatripper/flipper-sampler","flipper","tripper","0.9.0","v0.9.0-beta",Sources.SamplerReleases,
             8206853,"160ec2658cf620200409d6f6b06bedf8c6cfffb9e73739508f702af796cf82d6",
             new[]{
                 new Part("Contents/x86_64-win/flipper.vst3",19544064,"4cec796d1ca48bba05672d85e4d10e352384e0f8bdacb0597dd2fdc11badacf2"),

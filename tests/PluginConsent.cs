@@ -5,7 +5,7 @@ internal static class PluginConsent {
     [STAThread]
     static int Main(string[] args){
         try{
-            var product=PluginPackage.Flipper;
+            var product=PluginPackage.SamplerBeta;
             if(PluginWorker.Valid(args)){
                 if(!PluginWorker.Administrator())return 74;
                 var bytes=PluginWorker.ReadArchive(product,args);

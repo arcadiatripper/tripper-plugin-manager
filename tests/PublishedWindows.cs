@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
@@ -9,29 +8,30 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using Tripper;
 
-// Link the previous updater. The optional local trial only operates on disposable copies.
+// The first portable client has no shipped EXE predecessor. The test compiles
+// today's installer at build N-1 and replaces only a disposable test image.
+[assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 internal static class PublishedWindows {
     static string Root=Path.Combine("build","published");
     static void Check(bool ok,string label){if(!ok)throw new InvalidDataException(label);}
     static string Download(Transfer transfer,ManagerUpdate release,string dir){
         var data=transfer.Fetch(release.Source,release.Bytes,release.Hash,dir,_=>{},CancellationToken.None).GetAwaiter().GetResult();
-        Check(data.hash==release.Hash && data.bytes==release.Bytes,release.Folder+" "+data.error);
-        Console.WriteLine("PASS original transfer verified {0} {1} bytes",release.Folder,data.bytes);
+        Check(data.hash==release.Hash && data.bytes==release.Bytes,release.FileName+" "+data.error);
+        Console.WriteLine("PASS original transfer verified {0} {1} bytes",release.FileName,data.bytes);
         return Path.Combine(dir,data.name);
     }
-    static ManagerUpdate Target(Transfer transfer,ManagerUpdate previous){
+    static ManagerUpdate Target(Transfer transfer){
         var data=transfer.Fetch(new Uri(ManagerUpdate.Feed),2048,null,null,_=>{},CancellationToken.None).GetAwaiter().GetResult();
-        var record=ManagerUpdate.Verified(data.text);
+        var record=ManagerUpdate.Verified(data.text,checking:true);
         Check(record!=null,"production notice "+data.error);
         string payload=File.ReadAllText(Path.Combine(Root,"payload.txt"));
         var json=new JavaScriptSerializer();
         if(record.Available){
             Check(json.Deserialize<System.Collections.Generic.Dictionary<string,string>>(data.text)["release"]==payload,
-                "public update must match the two tested archives");
+                "public update must match the tested ZIP and EXE");
             Console.WriteLine("PASS production notice for {0} build {1}",record.Number,record.Build);
             return record;
         }
-        Check(record.Hash==previous.Hash && record.Bytes==previous.Bytes,"previous release");
         Console.WriteLine("PASS production notice still at {0} build {1}",record.Number,record.Build);
         return Trial(payload);
     }
@@ -60,68 +60,41 @@ internal static class PublishedWindows {
     }
     static void Test(string[] args){
         Check(ServicePointManager.SecurityProtocol==SecurityProtocolType.SystemDefault,"TLS configuration");
-        bool staged=args.Length!=0,same=args.Length==3;
-        if(staged){
-            Check((args.Length==2||same)&&args[0]=="--staged","trial arguments");
-            Root=Path.Combine("build","staged-"+ManagerUpdate.CurrentBuild);
-        }
-        var old=same?Trial(File.ReadAllText(Path.Combine(Root,"prior.txt"))):
-            ManagerUpdate.Verified(File.ReadAllText(Path.Combine(Root,"previous","manager-update.json")));
-        Check(old!=null && !old.Available && old.Build==ManagerUpdate.CurrentBuild,"initial build");
-        // 0.2.0 still has the old desktop CLR path limit. Prefer the shorter test location.
-        string temp=new[]{Path.GetFullPath(Path.GetTempPath()),Path.GetFullPath("build")}
-            .OrderBy(path=>path.Length).First().TrimEnd(Path.DirectorySeparatorChar);
-        string scratch=Path.GetFullPath(Path.Combine(temp,"t"+Guid.NewGuid().ToString("N").Substring(0,16)));
-        Check(Path.GetDirectoryName(scratch)==temp && !Directory.Exists(scratch),"fresh temporary folder");
-        Directory.CreateDirectory(scratch);
+        bool staged=args.Length==2&&args[0]=="--staged";
+        Check(staged||args.Length==0,"trial arguments");
+        if(staged)Root=Path.Combine("build","staged-portable");
+        var temp=Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+        var home=Path.Combine(temp,"portable-test-"+Guid.NewGuid().ToString("N"));
+        Check(Path.GetDirectoryName(home)==temp&&!Directory.Exists(home),"fresh temporary folder");
+        Directory.CreateDirectory(home);
         try{
             using(var client=Transfer.Client()){
                 var transfer=new Transfer(client);
-                var next=staged?Trial(File.ReadAllText(Path.Combine(Root,"payload.txt"))):Target(transfer,old);
-                Check(next.Available && (!same || old.Number==next.Number),"update eligibility");
-                string initial=same?Path.Combine(args[2],old.Folder+".zip"):Download(transfer,old,scratch);
-                Check(new FileInfo(initial).Length==old.Bytes && ManagerInstall.Digest(initial)==old.Hash,"initial ZIP mismatch");
-                ZipFile.ExtractToDirectory(initial,scratch);
-                string home=Path.Combine(scratch,old.Folder);
-                string exe=Path.Combine(home,ManagerUpdate.AppName);
-                if(!same)File.Copy(AppDomain.CurrentDomain.SetupInformation.ConfigurationFile,exe+".config",true);
-                Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileVersion==old.Number+"."+old.Build,"source version");
-                Console.WriteLine("PASS {0} build {1} offers {2} build {3}",old.Number,old.Build,next.Number,next.Build);
-                var before=Directory.GetFiles(home,"*",SearchOption.AllDirectories).ToDictionary(file=>file,file=>ManagerInstall.Digest(file));
-                var plan=ManagerInstall.Create(home);
-                string archive;
-                if(staged){
-                    archive=Path.Combine(plan.Work,next.Folder+".zip");
-                    File.Copy(Path.Combine(args[1],next.Folder+".zip"),archive);
-                    Check(ManagerInstall.Digest(archive)==next.Hash,"staged hash");
-                    Transfer.MarkInternet(archive);
-                }else archive=Download(transfer,next,plan.Work);
-                string reference=Path.Combine(scratch,"reference");
-                ZipFile.ExtractToDirectory(archive,reference);
-                reference=Path.Combine(reference,next.Folder);
+                var next=staged?Trial(File.ReadAllText(Path.Combine(Root,"payload.txt"))):Target(transfer);
+                Check(next.Available&&next.Build==ManagerUpdate.CurrentBuild+1,"update eligibility");
+                string exe=Path.Combine(home,"매니저 (1).exe");
+                File.Copy(typeof(PublishedWindows).Assembly.Location,exe);
+                string prefs=Path.Combine(home,"settings.json");
+                File.WriteAllText(prefs,"unchanged");
+                var before=ManagerInstall.Digest(exe);
+                var plan=ManagerInstall.Create(exe);
+                if(staged)File.Copy(Path.Combine(args[1],next.FileName),plan.Package(next));
+                else Check(Download(transfer,next,plan.Work)==plan.Package(next),"portable URL");
                 plan.Prepare(next,Transfer.MarkInternet);
                 bool cancelled=false;
                 try{
                     plan.Apply(()=>{
-                        int count=0;
-                        foreach(string file in Directory.GetFiles(reference,"*",SearchOption.AllDirectories)){
-                            var relative=file.Substring(reference.Length+1);
-                            if(relative=="START.md" || relative=="NOTICES.md")continue;
-                            Check(ManagerInstall.Digest(file)==ManagerInstall.Digest(Path.Combine(home,relative)),relative);
-                            count++;
-                        }
-                        Check(count>0 && System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileVersion==next.Number+"."+next.Build,"target version");
-                        Console.WriteLine("PASS {0} installed files match the {1} ZIP",count,staged?"staged":"published");
-                        throw new OperationCanceledException("simulate refusing the launch");
+                        Check(ManagerInstall.Digest(exe)==next.Hash&&Transfer.InternetMarked(exe),"image and zone");
+                        Check(System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileVersion==next.Number+"."+next.Build,"target version");
+                        throw new OperationCanceledException("simulated launch cancellation");
                     });
                 }catch(OperationCanceledException){cancelled=true;}
-                Check(cancelled && before.All(item=>File.Exists(item.Key) && ManagerInstall.Digest(item.Key)==item.Value),"restore previous files");
-                Check(Directory.GetFiles(home,"*",SearchOption.AllDirectories).All(file=>
-                    file.StartsWith(plan.Work+Path.DirectorySeparatorChar,StringComparison.Ordinal) || before.ContainsKey(file)),"remove new files");
-                Console.WriteLine("PASS cancellation restored all original files and configuration for build {0}",old.Build);
+                Check(cancelled&&ManagerInstall.Digest(exe)==before&&File.ReadAllText(prefs)=="unchanged","restore previous files");
+                Check(!File.Exists(plan.Previous),"redundant backup");
+                Console.WriteLine("PASS portable EXE build {0}, replacement and rollback on simulated cancellation",next.Build);
             }
         }finally{
-            if((File.GetAttributes(scratch)&FileAttributes.ReparsePoint)==0)Directory.Delete(scratch,true);
+            if(Path.GetDirectoryName(home)==temp&&(File.GetAttributes(home)&FileAttributes.ReparsePoint)==0)Directory.Delete(home,true);
         }
     }
 }

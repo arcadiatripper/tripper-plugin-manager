@@ -1,9 +1,10 @@
 # Read the final Windows package. No desktop or Start menu shortcuts are modified.
 [CmdletBinding()]
-param([string]$AppFolder='build/windows',[string]$ProofDirectory)
+param([string]$AppFolder='build/windows',[string]$ProofDirectory,[string]$AppFile)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-$Exe=(Resolve-Path -LiteralPath (Join-Path $AppFolder 'tripper plugin manager.exe')).Path
+if (!$AppFile) { $AppFile=Join-Path $AppFolder 'tripper plugin manager.exe' }
+$Exe=(Resolve-Path -LiteralPath $AppFile).Path
 $Ico=(Resolve-Path -LiteralPath "$PSScriptRoot/../native/windows/Tripper.ico").Path
 $Proof=''
 if($ProofDirectory){

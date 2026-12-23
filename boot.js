@@ -222,6 +222,7 @@ function initialize(data){
   if(!env.test)readCache()
   else syncGrainSource()
   rebuild();render()
+  if(env.os==='win'&&env.restartCheck)send('managerReady')
   if(!env.test){
     const daily=prefs.frequency==='daily'
     const previous=Number(stored(managerTime()))

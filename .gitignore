@@ -6,3 +6,4 @@ release/
 previews/
 **/obj/
 **/bin/
+tools/windows-start/node_modules/

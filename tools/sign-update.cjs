@@ -1,5 +1,5 @@
 'use strict'
-// Sign an explicit pair of finished release archives. This command never publishes.
+// Sign an explicit pair of finished release files. This command never publishes.
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto')
 const assert=require('node:assert/strict')
 const [keyfile,dir,version,build,out]=process.argv.slice(2)
@@ -20,13 +20,14 @@ for(const file of ['native/mac/ManagerUpdate.swift','native/windows/ManagerUpdat
   assert(text.includes(encoded) && text.includes('"'+version+'"') && text.includes('Build = '+build),'Check public key, version and build in '+file)
 }
 const fields=['tripper-manager-v1',version,build]
-for(const platform of ['macOS-universal','Windows-x64']){
-  const name=`tripper-plugin-manager-${version}-${platform}.zip`
+const {releaseFiles,checkFile}=require('./release-files.cjs')
+for(const name of releaseFiles(version)){
   const file=path.join(dir,name)
-  assert(fs.lstatSync(file).isFile())
-  const zip=fs.readFileSync(file)
-  assert(zip.length>0 && zip.length<=33554432 && zip.readUInt32LE(0)===0x04034b50)
-  fields.push(zip.length,crypto.createHash('sha256').update(zip).digest('hex'))
+  const stat=fs.lstatSync(file)
+  assert(stat.isFile()&&stat.size<=33554432)
+  const data=fs.readFileSync(file)
+  checkFile(name,data,version,build)
+  fields.push(data.length,crypto.createHash('sha256').update(data).digest('hex'))
 }
 const release=fields.join('|')
 const data=Buffer.from(release,'ascii')

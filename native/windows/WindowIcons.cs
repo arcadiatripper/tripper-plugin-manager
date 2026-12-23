@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Tripper {
     // The /win32icon resource is shared by Explorer, shortcuts and this form.
     // ExtractAssociatedIcon returns one bitmap. Loading it again at a smaller
-    // size loses the hand-tuned dot grid on the title bar and HiDPI monitors.
+    // size loses the fine glass edge on the title bar and HiDPI monitors.
     internal sealed class WindowIcons : IDisposable {
         const int SetIcon=0x0080;
         const uint ImageIcon=1;

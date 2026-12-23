@@ -1,4 +1,4 @@
-"""Create a separate manual download. Older in-app updaters reject PNG entries."""
+"""Historical ZIP releases only. The portable EXE has a separate guide."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from hashlib import sha256
@@ -7,7 +7,7 @@ import sys
 source = Path(sys.argv[1])
 out = Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
-guide = Path(__file__).resolve().parents[1] / 'docs' / '00-Windows-Start-KO.png'
+guide = Path(__file__).resolve().parent / 'legacy' / '00-Windows-Start-KO.png'
 target = out / (source.stem + '-Manual-KO.zip')
 root = source.stem + '/'
 with ZipFile(source) as original:

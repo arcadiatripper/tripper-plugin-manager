@@ -7,7 +7,7 @@ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows'
 $Package = Get-Content -LiteralPath build/audio/packages.json -Raw | ConvertFrom-Json | Where-Object key -eq 'flipper'
 $Out = Join-Path $env:RUNNER_TEMP 'flipper-from-manager'
 & ./build/audio/client.exe get $Package.url $Package.size $Package.hash $Out
-if ($LASTEXITCODE -ne 0) { throw 'Flipper download failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'flipper download failed.' }
 $File = Join-Path $Out $Package.name
 if ((Get-FileHash -LiteralPath $File).Hash -ne $Package.hash) { throw 'Unexpected bytes.' }
 Expand-Archive -LiteralPath $File -DestinationPath "$Out/checked"
@@ -22,5 +22,5 @@ $env:FLIPPER_TEST_ROOT = "$Out/sessions"
 New-Item -Type Directory -Path $env:FLIPPER_TEST_ROOT | Out-Null
 & $HostExe $Bundle | Tee-Object -FilePath build/audio/playback.txt
 if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath build/audio/playback.txt -Pattern '[0-9]+ checks, 0 failed')) {
-    throw 'Flipper host playback failed.'
+    throw 'flipper host playback failed.'
 }

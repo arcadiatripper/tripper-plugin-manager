@@ -21,19 +21,38 @@ if(fs.existsSync(currentPin)){
     const prior=path.join(pins,previous)
     if(prior===currentPin)continue
     const old=fs.readFileSync(prior,'utf8').trim().split(/\r?\n/)
-    for(const line of selected.split(/\r?\n/))assert(!old.includes(line),'old ZIP used for a new build')
+    for(const line of selected.split(/\r?\n/))assert(!old.includes(line),'old package used for a new build')
   }
-}else assert.throws(testedHashes,/Missing tested archives/)
+}else assert.throws(testedHashes,/Missing tested files/)
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tripper-announce-test-'))
 const sums=path.join(dir,'SHA256SUMS.txt')
 try {
-  const data=archives.map((_,i)=>Buffer.from([80,75,3,4,i]))
+  assert.deepEqual(archives,['tripper-plugin-manager-'+version+'-macOS-universal.zip','tripper-plugin-manager-'+version+'-Windows-x64.exe'])
+  const {checkFile}=require('../tools/release-files.cjs')
+  const header=Buffer.alloc(512)
+  header.writeUInt16LE(0x5a4d)
+  header.writeUInt32LE(128,60)
+  header.writeUInt32LE(0x4550,128)
+  header.writeUInt16LE(0x8664,132)
+  header.writeUInt16LE(0x20b,152)
+  header.writeUInt16LE(2,220)
+  const ids=['ui/index.html','ui/assets/catalog.js','WebView2Loader.dll','Microsoft.Web.WebView2.Core.dll','app.config']
+  const image=Buffer.concat([header,Buffer.from(ids.map(i=>'tripper/'+i).join('\0')),
+    Buffer.from('tripper plugin manager\0'+version+'.'+build+'\0','utf16le')])
+  const data=[Buffer.from([80,75,3,4,0]),image]
+  assert.throws(()=>checkFile(archives[1],data[0],version,build))
+  assert.throws(()=>checkFile(archives[0],image,version,build))
+  assert.throws(()=>checkFile(archives[1],image,version,build-1))
+  assert.throws(()=>checkFile(archives[1],header,version,build))
+  const wrongArch=Buffer.from(image)
+  wrongArch.writeUInt16LE(0x014c,132)
+  assert.throws(()=>checkFile(archives[1],wrongArch,version,build))
   const hashes=data.map(d=>crypto.createHash('sha256').update(d).digest('hex'))
   const expected=archives.map((name,i)=>hashes[i]+'  '+name).reverse().join('\n')+'\n'
   fs.writeFileSync(sums,expected)
   archives.forEach((name,i)=>fs.writeFileSync(path.join(dir,name),data[i]))
   const next=payload(dir,expected)
-  assert.equal(next,['tripper-manager-v1',version,build,5,hashes[0],5,hashes[1]].join('|'))
+  assert.equal(next,['tripper-manager-v1',version,build,5,hashes[0],image.length,hashes[1]].join('|'))
   assert(validateUpdate(next.replace('|'+version+'|'+build+'|','|0.2.0|21|'),next))
   assert(!validateUpdate(next,next))
   assert.throws(()=>validateUpdate(next.replace('|'+build+'|','|'+(build+1)+'|'),next))
