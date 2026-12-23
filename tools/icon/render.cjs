@@ -8,7 +8,8 @@ const crystal = PNG.sync.read(fs.readFileSync(path.join(__dirname, 'crystal.png'
 
 const selected = 'sky-bloom'
 const styles = {
-  'sky-bloom': { name: 'Sky Bloom', half: 0.472, corner: 0.222, lip: 0.055, pitch: 0.1005 },
+  'sky-bloom': { name: 'Sky Bloom', half: 0.472, corner: 0.222, lip: 0.055 },
+  'sky-bloom-dots': { name: 'Sky Bloom (dots)', half: 0.472, corner: 0.222, lip: 0.055, pitch: 0.1005 },
   A: { name: 'Clear Sky Glass', half: 0.47, corner: 0.217, lip: 0.032, pitch: 0.104, pearl: false },
   B: { name: 'Crystal Aero', half: 0.472, corner: 0.225, lip: 0.069, pitch: 0.099, pearl: false },
   C: { name: 'Soft Frutiger Aero', half: 0.471, corner: 0.274, lip: 0.05, pitch: 0.105, pearl: true }
@@ -41,7 +42,12 @@ function readGlyph(svg) {
     return col === 4 && row === 5 ? 2 : 1
   }
 }
-const glyph = readGlyph(fs.readFileSync(path.join(__dirname, '../../assets/tripper.svg'), 'utf8'))
+// Only the archived designs need the wordmark.
+let firstCell
+function glyph(col, row) {
+  firstCell ??= readGlyph(fs.readFileSync(path.join(__dirname, '../../assets/tripper.svg'), 'utf8'))
+  return firstCell(col, row)
+}
 const { max, min, abs, sqrt, exp, cos, sin, round, floor } = Math
 const sat = (x) => max(0, min(1, x))
 const mix = (a, b, t) => a + (b - a) * t
@@ -58,6 +64,14 @@ const reflect = (x) => 1 - abs(((x + 4) % 2) - 1)
 // Pixel fitting at small sizes prevents the stem and crossbar being smeared together.
 function geometry(style, size) {
   const hint = band(60, 16, size)
+  if (style === styles['sky-bloom']) {
+    return {
+      half: mix(style.half, 0.496, hint),
+      corner: mix(style.corner, 0.217, hint),
+      lip: mix(style.lip, 0.047, hint),
+      hint
+    }
+  }
   const tiny = size <= 20
   const pitch =
     { 16: 2, 20: 2.5, 24: 3, 28: 3.15, 30: 3.3, 32: 3.52, 36: 4, 40: 4.36, 48: 5.1 }[size] || size * style.pitch
@@ -72,7 +86,7 @@ function geometry(style, size) {
     lip: mix(style.lip, 0.038, hint),
     hint
   }
-  if (style === styles['sky-bloom']) {
+  if (style === styles['sky-bloom-dots']) {
     // Match the diameter to the pixel phase. At 24 and 36 px each pit spans four pixels.
     grid.lip = mix(style.lip, 0.047, hint)
     grid.radius = { 16: 0.354, 20: 0.408, 24: 0.375 }[size] || mix(0.38, 0.401, hint)
@@ -88,7 +102,8 @@ function geometry(style, size) {
 function render(key, size) {
   const style = styles[key]
   if (!Object.hasOwn(styles, key) || !Number.isInteger(size) || size < 16 || size > 4096) throw Error('Unsupported artwork request')
-  const bloom = key === 'sky-bloom',
+  const transparent = key === 'sky-bloom',
+    bloom = key === 'sky-bloom-dots',
     cut = key === 'B',
     soft = key === 'C',
     clear = key === 'A'
@@ -135,8 +150,7 @@ function render(key, size) {
     return texture(crystal, 620 + nx0 * 286 + nx * (281 - offset), 630 + ny0 * 284 + ny * (279 - offset))
   }
 
-  // Sky Bloom. Refract the cloud bank into the lower face and keep the
-  // higher-frequency reflections away from the engraved grid at small sizes.
+  // Sky Bloom. Both finishes share the same reflected cloud bank and bevel.
   function skyBloomGlass(x, y, nx, ny, depth, edge, sun, bend) {
     const detail = 1 - hint
     const side = sat(0.48 + sun * 0.64)
@@ -148,6 +162,7 @@ function render(key, size) {
     )
     const cloud = band(102, 238, R)
     const white = band(172, 255, R)
+    const whiteCloud = transparent ? band(113, 241, R) : 0
     const faceLight = band(0.03, 0.19, depth)
     const inner = band(0.33, 1.26, edge)
     const middle = oval(x, y, -0.055, 0.025, 0.31, 0.44)
@@ -220,6 +235,7 @@ function render(key, size) {
     light((0.9 - 0.13 * hint) * oval(x, y, -0.316, -0.36, 0.133, 0.112))
     light((0.83 - 0.23 * hint) * oval(x, y, 0.351, 0.359, 0.134, 0.082))
     alpha = mix(alpha, 0.996, 0.87 * hint)
+    if (transparent) return whiteCloud
     if (size < 96) {
       // Keep the glyph distinct from the blue caustics on a dark taskbar.
       const floorLight = band(194, 111, 0.2 * R + 0.72 * G + 0.08 * B)
@@ -229,6 +245,43 @@ function render(key, size) {
       light(hint * 0.26 * oval(x, y, 0.054, (cy + 3 * pitch) * inv - 0.5, 0.153, 0.083))
       light(0.26 * band(25, 20, size) * oval(x, y, 0.238, 0.045, 0.149, 0.323))
     }
+  }
+
+  // The centre transmits the actual desktop. Keep the reflected clouds, the
+  // sky at the upper left and the specular highlights on the glass itself.
+  function transmitSky(x, y, edge, depth, sun, whiteCloud) {
+    const inner = band(0.62, 1.32, edge)
+    const rim = 1 - band(0.89 + hint * 0.21, 1.34 + hint * 0.51, edge)
+    const glint = oval(x, y, -0.32, -0.363, 0.126, 0.09) + 0.82 * oval(x, y, 0.362, 0.392, 0.122, 0.072)
+    const edgeLight = 0.2 * band(2.7, 1.01, edge) + 0.21 * bell((edge - 1.055) / 0.18)
+    const curve = y + 0.235 + 0.392 * x + 0.231 * x * x
+    const crown = band(0.003, -0.012, curve) * (0.17 + 0.29 * bell((curve + 0.04) / 0.145))
+    const cloud = (0.105 + 0.78 * whiteCloud) * band(0.067, 0.309, Math.hypot(x, y))
+    const base = 0.34 * band(0.14, 0.412, y)
+    let reflection = crown + cloud + base + 0.47 * bell(curve / 0.0055) + 0.17 * band(0.23, 0.399, abs(x))
+    if (depth > 0.43 && reflection < 0.007) reflection = 0
+    light(inner * 0.22 * whiteCloud)
+    glaze(0, 178, 248, inner * 0.36 * (1 - whiteCloud) * band(0.17, 0.312, x))
+    const film = sat(reflection + glint + edgeLight)
+    const thickness = 0.88 + 0.1 * sat(0.61 + 0.41 * sun)
+    alpha = sat(mix(film, max(alpha, thickness), rim))
+    if (alpha < 0.001) alpha = 0
+    if (edge < 2.14) {
+      glaze(3, 118, 181, 0.33 * bell((edge - 1.043) / 0.098))
+      light(0.81 * bell((edge - 1.155) / 0.043))
+    }
+  }
+
+  // A narrow blue facet just inside the white rim, with no change to alpha.
+  // At 16 and 20 px it straddles two pixels. At 24 px it falls mostly in one.
+  const balance = 1 + 0.43 * band(24, 16, size) - 0.17 * bell((size - 25) / 3.6)
+  const edgeGain = 0.55 * balance * band(48, 23, size)
+  const edgeOffset = max(0.94, size * lip + 0.062)
+  function softRefraction(x, y, nx, ny, depth, sun) {
+    const flare = oval(x, y, -0.31, -0.408, 0.138, 0.092) + 0.8 * oval(x, y, 0.36, 0.381, 0.095, 0.081)
+    const glow = sat(0.5 + 0.28 * sun + 0.25 * sin(8 * x - 7 * y + 1.6 * nx + 2.6 * ny))
+    const facet = bell((depth * size - edgeOffset) / 0.5) * (1 - 0.46 * flare) * (1 - 0.22 * glow)
+    glaze(0, 90 + 44 * glow, 177 + 46 * glow, edgeGain * facet)
   }
 
   function skyBloomDot(active, u, v, dist, depth) {
@@ -290,6 +343,13 @@ function render(key, size) {
     }
   }
 
+  function bloomHighlight(x, y) {
+    const gx = x + 0.333, gy = y + 0.425
+    const flare = oval(x, y, -0.312, -0.43, 0.059, 0.034) + 0.89 * oval(x, y, 0.362, 0.397, 0.064, 0.029)
+    const glint = bell(gx / 0.0022) * bell(gy / 0.052) + bell((gy + 0.27 * gx) / 0.0028) * bell(gx / 0.065)
+    light((1 - hint) * (flare + 0.94 * glint))
+  }
+
   function sample(px, py) {
     const x = px * inv - 0.5,
       y = py * inv - 0.5,
@@ -319,6 +379,13 @@ function render(key, size) {
     const edge = depth / lip
     const sun = -nx * 0.56 - ny * 0.83
     const bend = square(sat(1 - edge))
+    if (transparent) {
+      const whiteCloud = skyBloomGlass(x, y, nx, ny, depth, edge, sun, bend)
+      if (ax > 0.25 || ay > 0.31) bloomHighlight(x, y)
+      transmitSky(x, y, edge, depth, sun, whiteCloud)
+      if (edgeGain && edge < 2.42) softRefraction(x, y, nx, ny, depth, sun)
+      return alpha
+    }
     const col = round((px - cx) / pitch),
       row = round((py - cy) / pitch)
     const active = glyph(col, row),
@@ -332,12 +399,7 @@ function render(key, size) {
     if (bloom) {
       skyBloomGlass(x, y, nx, ny, depth, edge, sun, bend)
       skyBloomDot(active, u, v, dist, depth)
-      if (ax > 0.26 || ay > 0.32) {
-        const gx = x + 0.333, gy = y + 0.425
-        const flare = oval(x, y, -0.312, -0.43, 0.059, 0.034) + 0.89 * oval(x, y, 0.362, 0.397, 0.064, 0.029)
-        const glint = bell(gx / 0.0022) * bell(gy / 0.052) + bell((gy + 0.27 * gx) / 0.0028) * bell(gx / 0.065)
-        light((1 - hint) * (flare + 0.94 * glint))
-      }
+      if (ax > 0.26 || ay > 0.32) bloomHighlight(x, y)
       return sat(alpha)
     }
 

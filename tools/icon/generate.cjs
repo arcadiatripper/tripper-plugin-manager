@@ -1,5 +1,5 @@
 'use strict'
-// Render into the ignored preview directory only. Promotion to native/windows
+// Render into the ignored preview directory only. Promotion to native/
 // is a separate, explicit step so an experiment cannot change the shipping app.
 const path = require('node:path'),
   fs = require('node:fs'),
@@ -33,6 +33,29 @@ function windowsICO(images) {
   }
   return Buffer.concat(files)
 }
+// Each point size has a separate standard and Retina entry. Embed the
+// original PNGs, including alpha, without downsampling the 2048 px master.
+const macSlots = [
+  [16, 'icp4', 'ic11'],
+  [32, 'icp5', 'ic12'],
+  [128, 'ic07', 'ic13'],
+  [256, 'ic08', 'ic14'],
+  [512, 'ic09', 'ic10']
+]
+function chunk(tag, data) {
+  const header = Buffer.alloc(8)
+  header.write(tag, 0, 4, 'ascii')
+  header.writeUInt32BE(8 + data.length, 4)
+  return Buffer.concat([header, data])
+}
+function macICNS(images) {
+  const parts = macSlots.flatMap(([pt, standard, retina]) => [
+    chunk(standard, images.get(pt)),
+    chunk(retina, images.get(pt * 2))
+  ])
+  return chunk('icns', Buffer.concat(parts))
+}
+
 function generate(key, mode) {
   if (!Object.hasOwn(styles, key)) throw Error('Select ' + Object.keys(styles).join(', '))
   const dir = path.join(root, key)
@@ -55,13 +78,16 @@ function generate(key, mode) {
   fs.writeFileSync(path.join(dir, 'Tripper.ico'), ico)
   const iconset = path.join(dir, 'Tripper.iconset')
   fs.mkdirSync(iconset, { recursive: true })
-  for (const pt of [16, 32, 128, 256, 512])
+  for (const [pt] of macSlots)
     for (const ratio of [1, 2]) {
       const name = 'icon_' + pt + 'x' + pt + (ratio === 1 ? '' : '@2x') + '.png'
       fs.writeFileSync(path.join(iconset, name), image(pt * ratio))
     }
-  console.log(styles[key].name, sizes.length, 'Windows images, 10 iconset images, 2048 px master')
+  const icns = macICNS(images)
+  fs.writeFileSync(path.join(dir, 'Tripper.icns'), icns)
+  console.log(styles[key].name, sizes.length, 'Windows images, 10 macOS images, 2048 px master')
   console.log('Tripper.ico', digest(ico))
+  console.log('Tripper.icns', digest(icns))
 }
 if (require.main === module) {
   const [mode, key] = process.argv.slice(2)
@@ -69,4 +95,4 @@ if (require.main === module) {
   else if (mode === 'export') generate(key || selected, mode)
   else throw Error('Usage: node generate.cjs proof|export [style]')
 }
-module.exports = { sizes, desk, windowsICO, root }
+module.exports = { sizes, desk, windowsICO, macICNS, root }

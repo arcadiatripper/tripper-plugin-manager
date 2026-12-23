@@ -2,7 +2,7 @@
   "name": "tripper-icon-artwork",
   "version": "0.2.1",
   "private": true,
-  "description": "Pixel-sized renders of the tripper dot glyph on sky glass",
+  "description": "Size-specific renders of the transparent Sky Bloom glass icon for tripper",
   "engines": { "node": ">=20" },
   "scripts": {
     "proof": "node generate.cjs proof",

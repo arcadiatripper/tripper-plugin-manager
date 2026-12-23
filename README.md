@@ -53,7 +53,7 @@ dotnet run --project tests/TransferChecks.csproj -c Release
 
 On a Mac with the .NET 10 SDK, `sh tools/build-windows.sh` and `sh tests/windows.sh` build the Windows package and check the managed code and PE files. Run the desktop tests on Windows.
 
-Add `-IconTest` on Windows to check the embedded artwork, Explorer, a temporary shortcut, the live window and repeated DPI changes. See [Sky Bloom artwork](tools/icon/README.md) for the source, previews and macOS iconset export.
+Add `-IconTest` on Windows to check the embedded artwork, Explorer, a temporary shortcut, the live window and repeated DPI changes. See [Sky Bloom artwork](tools/icon/README.md) for the transparent glass renderer, size-specific previews and macOS ICNS and iconset exports.
 
 To test the Windows VST3 installer, pass `-PluginArchive <path-to-official-Windows-beta.zip>` and optionally `-PluginLiveTest`. These tests use isolated directories. The latter runs a test build of the desktop UI and downloads the official beta. See [Windows plug-in installation](docs/PLUGIN-INSTALL.md) for the separate consent test and the release review checklist.
 

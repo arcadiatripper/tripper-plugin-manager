@@ -1,6 +1,6 @@
 # Sky Bloom · tripper
 
-Windows 0.2.1 개발 빌드의 아이콘은 **Sky Bloom**입니다. 맑은 하늘과 흰 구름이 비치는 유리 표면에 파란색 도트로 소문자 t를 표현했습니다. 실행 파일은 `native/windows/Tripper.ico`를 포함하므로 일반 Windows 빌드에서 그림을 다시 만들 필요가 없습니다.
+Windows 0.2.1 개발 빌드에는 **Sky Bloom 투명 유리** 아이콘을 사용합니다. 가운데는 배경이 그대로 비치며, 위쪽에는 하늘의 반사광이, 아래쪽에는 흰 구름이 남습니다. 글자와 도트는 모두 뺐습니다. 앱 안에 보이는 tripper 로고는 그대로입니다. 실행 파일은 `native/windows/Tripper.ico`를 포함하므로 일반 Windows 빌드에서 그림을 다시 만들 필요가 없습니다.
 
 ## 다시 만들기
 
@@ -13,18 +13,18 @@ npm run export --prefix tools/icon
 npm test --prefix tools/icon
 ```
 
-- `proof`는 현재 디자인과 기존 세 가지 디자인의 PNG를 `previews/sky-glass` 아래 각 디자인 폴더에 만듭니다. 현재 디자인만 보려면 `node tools/icon/generate.cjs proof sky-bloom`을 실행하세요.
-- `export`는 기본 디자인인 `sky-bloom`의 2048px 원본, 크기별 PNG, `Tripper.ico`, `Tripper.iconset`을 `previews/sky-glass/sky-bloom`에 만듭니다. 초기 디자인은 `node tools/icon/generate.cjs export B`처럼 따로 지정할 수 있습니다. 초기 세트의 A는 Clear Sky Glass, B는 Crystal Aero, C는 Soft Frutiger Aero입니다. Sky Bloom을 내보낼 때는 기본값을 사용하거나 `sky-bloom`을 지정하세요.
-- `test`는 저장된 Windows ICO와 `tools/icon/Sky-Bloom-2048.png`를 새로 렌더링한 결과와 픽셀 단위로 대조합니다. 투명한 모서리, 파란색 소문자 t, 노란 도트, 비활성 도트의 대비와 어두운 작업표시줄에서 보이는 흰색 및 하늘색 면적도 확인합니다.
+- `proof`는 현재 디자인과 보관한 디자인의 PNG를 `previews/sky-glass` 아래 각 디자인 폴더에 만듭니다. 현재 디자인만 보려면 `node tools/icon/generate.cjs proof sky-bloom`을 실행하세요.
+- `export`는 기본 디자인인 `sky-bloom`의 2048px 원본, 크기별 PNG, `Tripper.ico`, `Tripper.icns`, `Tripper.iconset`을 `previews/sky-glass/sky-bloom`에 만듭니다.
+- `test`는 저장된 Windows ICO와 `tools/icon/Sky-Bloom-2048.png`를 새로 렌더링한 결과와 픽셀 단위로 대조합니다. 모서리와 중앙의 투명도, 흰색 바탕에서 작은 아이콘의 윤곽, 어두운 바탕에서 구름과 하늘빛 대비, ICNS 안의 10개 이미지와 이전 도트 버전도 검사합니다.
 - 출력은 미리보기 폴더에만 기록됩니다. 새 디자인을 반영할 때는 미리보기를 검토한 후 ICO와 2048px 원본을 각각 위 두 경로에 복사하고 테스트를 다시 실행하세요.
 
-## 원본과 도트
+## 유리와 굴절선
 
 `sky.png`와 `crystal.png`는 이 아이콘을 위해 만든 하늘 및 유리 반사 텍스처입니다. 두 텍스처의 원본을 포함했으므로 다시 생성할 때 이미지 생성 서비스에 연결할 필요가 없습니다.
 
-`render.cjs`는 `assets/tripper.svg`의 첫 글자에서 원 중심과 활성 상태를 읽습니다. 다섯 열과 아홉 행 중 글자가 있는 일곱 행을 가운데 맞추고 마지막 도트에 노란색을 적용합니다. 글자 바깥에도 같은 간격으로 음각을 그립니다. 가장자리에서는 굴절에 맞춰 점이 흐려집니다.
+크기별로 새로 렌더링합니다. 옅은 하늘색 굴절선이 흰색 테두리 바로 안쪽을 따라갑니다. 16·20px는 굴절선이 두 픽셀에 걸쳐 보이는 점을 보정하고, 24px는 한 픽셀에 빛이 모이는 점을 반영합니다. 이후에는 보정 강도를 점차 줄여 48px 이상에서는 원래 유리의 반사만 남깁니다. 굴절선은 색만 바꾸며 투명도에는 영향을 주지 않습니다.
 
-각 해상도에서 렌더링을 새로 합니다. 작은 크기에서는 도트 간격과 반지름을 조절하고 유리의 눈부심을 줄입니다. 16px에서는 한 칸이 2px이고 활성 도트 중심이 픽셀 중앙에 놓입니다. 24px와 36px에서는 픽셀 경계에 걸치는 배경 도트의 반지름을 키웠습니다. 모든 크기에서 배경 도트를 그립니다.
+이전 디자인은 `node tools/icon/generate.cjs export sky-bloom-dots`로 별도 생성할 수 있습니다. 이 버전은 `assets/tripper.svg`의 첫 글자와 노란 점, 배경의 음각 도트를 사용합니다. 초기 시안인 Clear Sky Glass, Crystal Aero, Soft Frutiger Aero는 각각 `A`, `B`, `C`로 지정합니다.
 
 ## Windows에서 검증하기
 
@@ -39,12 +39,15 @@ npm test --prefix tools/icon
 
 [Microsoft의 Windows 아이콘 크기 표](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction)를 기준으로 16·24·32px에 13단계 배율을 적용하고 큰 아이콘을 더해 중복을 뺀 33개 크기를 포함합니다. 창이 생성되거나 배율이 바뀌면 실행 파일의 리소스에서 작은 아이콘과 큰 아이콘을 따로 읽습니다. 탐색기와 임시 바로가기는 Windows 셸을 통해 검사합니다. 이 앱은 ZIP으로 제공하며 별도 설치 프로그램을 만들지 않습니다.
 
-## Mac에서 ICNS 만들기
+## Mac용 아이콘 확인
 
-Sky Bloom 소스 ZIP에는 `Tripper.iconset`이 포함돼 있습니다. 저장소만 있는 경우 먼저 `export`를 실행하세요. 16·32·128·256·512pt의 기본 이미지와 각 2배 이미지까지 총 10개입니다. Mac에서 [Apple의 iconutil](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)을 사용해 미리보기용 파일을 만들 수 있습니다.
+`export`는 16·32·128·256·512pt의 기본 이미지와 각 2배 이미지 총 10개를 `Tripper.iconset`과 `Tripper.icns`에 담습니다. Mac에서 [Apple의 iconutil](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)로 호환성을 검토할 때는 별도 임시 폴더에 풀어 확인하세요.
 
 ```sh
-iconutil -c icns -o previews/sky-glass/sky-bloom/Tripper.icns previews/sky-glass/sky-bloom/Tripper.iconset
+art=previews/sky-glass/sky-bloom
+trial=$(mktemp -d)
+iconutil -c iconset -o "$trial/Tripper.iconset" "$art/Tripper.icns"
+iconutil -c icns -o "$trial/Tripper.icns" "$art/Tripper.iconset"
 ```
 
-이 과정은 기존 `native/mac/Tripper.icns`를 변경하지 않습니다. macOS 앱에 반영할 때는 Finder와 Dock에서 결과를 먼저 확인하세요.
+이 과정은 `native/mac/Tripper.icns`를 변경하지 않습니다. Mac 앱을 시험할 때는 별도 작업 복사본의 해당 경로에 새 ICNS를 넣고 빌드한 후 Finder와 Dock에서 밝고 어두운 배경을 모두 확인하세요.
