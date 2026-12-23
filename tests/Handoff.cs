@@ -22,7 +22,7 @@ class ManagerTrial {
         }
         var release=File.ReadAllText(Path.Combine(home,"trial.json"));
         var next=ManagerUpdate.Verified(release);
-        if(next==null || !next.Available || ManagerUpdate.Verified(release.Replace("|27|","|28|"))!=null)return 2;
+        if(next==null || !next.Available || ManagerUpdate.Verified(release.Replace("|28|","|29|"))!=null)return 2;
         var plan=ManagerInstall.Create(Application.ExecutablePath);
         File.Copy(Path.Combine(home,next.FileName),Path.Combine(plan.Work,next.FileName));
         return ManagerHandoff.Begin(plan,release).GetAwaiter().GetResult()?0:3;

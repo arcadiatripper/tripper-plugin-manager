@@ -71,8 +71,8 @@ if ($UpdateTest -or $InteractiveUpdate -or $PrepareUpdate) {
     $Handoff | Set-Content -Encoding utf8 "$Trial/IsolatedHandoff.cs"
     $UpdateCode = @("$Trial/IsolatedHandoff.cs",'native/windows/ManagerInstall.cs','native/windows/Transfer.cs')
     $Next = Get-Content -Raw -Encoding utf8 -LiteralPath 'native/windows/Program.cs'
-    $Next.Replace('0.2.1.26','0.2.1.27') | Set-Content -Encoding utf8 "$Trial/NextProgram.cs"
-    (Get-Content -Raw -Encoding utf8 native/windows/ManagerUpdate.cs).Replace('CurrentBuild = 26;', 'CurrentBuild = 27;') | Set-Content -Encoding utf8 "$Trial/NextUpdate.cs"
+    $Next.Replace('0.2.1.27','0.2.1.28') | Set-Content -Encoding utf8 "$Trial/NextProgram.cs"
+    (Get-Content -Raw -Encoding utf8 native/windows/ManagerUpdate.cs).Replace('CurrentBuild = 27;', 'CurrentBuild = 28;') | Set-Content -Encoding utf8 "$Trial/NextUpdate.cs"
     $NextCode = @($Code | Where-Object { (Split-Path -Leaf $_) -notin 'ManagerUpdate.cs','Program.cs','ManagerHandoff.cs' })
     & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:HANDOFF /target:winexe /platform:x64 /main:NextManager "/out:$Trial/tripper plugin manager.exe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest $Resources @AssemblyRefs @NextCode "$Trial/NextProgram.cs" "$Trial/NextUpdate.cs" "$Trial/IsolatedHandoff.cs" tests/NextManager.cs
     if ($LASTEXITCODE -ne 0) { throw 'Update fixture build failed.' }
@@ -136,7 +136,7 @@ if ($UpdateTest -or $InteractiveUpdate -or $PrepareUpdate) {
         Get-ChildItem "$Harness" -Recurse -File | ForEach-Object { Write-Host $_.FullName.Substring($Harness.FullName.Length) }
         throw 'No restart or incomplete cleanup.'
     }
-    if ((Get-Content "$Harness/reopened.txt" -Raw) -ne '0.2.1.27') {throw 'Wrong portable build'}
+    if ((Get-Content "$Harness/reopened.txt" -Raw) -ne '0.2.1.28') {throw 'Wrong portable build'}
     if ((Get-FileHash "$Harness/트리퍼 매니저 (1).exe").Hash -ne (Get-FileHash "$Trial/tripper plugin manager.exe").Hash) { throw 'Wrong executable after restart.' }
     if ((Get-Content -LiteralPath "$Harness/트리퍼 매니저 (1).exe" -Stream Zone.Identifier -Raw) -notmatch 'ZoneId=3') { throw 'Missing internet mark.' }
     Write-Host 'PASS Windows signed update, app exit, replacement, restart, internet mark and cleanup.'

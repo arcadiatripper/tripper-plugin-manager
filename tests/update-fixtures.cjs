@@ -12,14 +12,14 @@ const sign=(version,build,mac='1025',win='2049',macHash='a'.repeat(64),winHash='
   const signature=crypto.sign('sha256',Buffer.from(release),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64')
   return JSON.stringify({release,signature})
 }
-const good=sign('0.2.2',27)
+const good=sign('0.2.2',28)
 write('new.json',good)
 write('previous.json',sign('0.2.0',21))
-write('same-version.json',sign('0.2.1',27))
-write('current.json',sign('0.2.1',26))
+write('same-version.json',sign('0.2.1',28))
+write('current.json',sign('0.2.1',27))
 write('reject.txt',[
-  '{}',good.replace('0.2.2','0.3.0'),good.replace('|2049','|2050'),sign('0.2.1',20),sign('0.1.9',27),
-  sign('0.3.0',26),sign('0.2.1',65535),sign('0.2.1','027'),sign('0.02.1',27),sign('../1.1.1',27),
-  sign('0.2.2',27,0),sign('0.2.2',27,1,33554433),sign('0.2.2',27,'010',2),sign('0.2.2',27,1,2,'f'.repeat(63)),
-  sign('0.2.2',27,1,2,'a'.repeat(64),'X'.repeat(64)),sign('0.2.2-beta',27),sign('0.2.2',27,1,2,'b'.repeat(64),'d'.repeat(64)+'\n')
+  '{}',good.replace('0.2.2','0.3.0'),good.replace('|2049','|2050'),sign('0.2.1',20),sign('0.1.9',28),
+  sign('0.3.0',27),sign('0.2.1',65535),sign('0.2.1','028'),sign('0.02.1',28),sign('../1.1.1',28),
+  sign('0.2.2',28,0),sign('0.2.2',28,1,33554433),sign('0.2.2',28,'010',2),sign('0.2.2',28,1,2,'f'.repeat(63)),
+  sign('0.2.2',28,1,2,'a'.repeat(64),'X'.repeat(64)),sign('0.2.2-beta',28),sign('0.2.2',28,1,2,'b'.repeat(64),'d'.repeat(64)+'\n')
 ].join('\n'))

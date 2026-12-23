@@ -9,7 +9,7 @@ using Tripper;
 #else
 [assembly:System.Reflection.AssemblyProduct("tripper plugin manager")]
 [assembly:System.Reflection.AssemblyVersion("0.2.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("0.2.1.27")]
+[assembly:System.Reflection.AssemblyFileVersion("0.2.1.28")]
 #endif
 class NextManager {
     [STAThread]
