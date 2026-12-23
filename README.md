@@ -4,7 +4,7 @@
 
 [다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1) · [시작하기 · Getting started](docs/START.md) · [버그 제보 · Report a bug](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
 
-**Windows 포터블 검토본** · 0.2.1 빌드 26에서는 `tripper-plugin-manager-0.2.1-Windows-x64.exe` 하나를 보관할 위치로 옮겨 여세요. [첫 실행 안내](docs/00-Windows-Start-KO.png)에서 보안 경고와 [flipper 단독 다운로드](https://arcadiatripper.com/ko/flipper/#direct)를 확인할 수 있습니다. 현재 공개된 빌드 25는 ZIP입니다. 공개 전까지 위 링크의 다운로드는 그대로 유지됩니다.
+**Windows 포터블 검토본** · 0.2.1 빌드 26에서는 `tripper-plugin-manager-0.2.1-Windows-x64.exe` 하나를 보관할 위치로 옮겨 여세요. [첫 실행 안내](docs/00-Windows-Start-KO.png)에서 보안 경고와 [flipper 단독 다운로드](https://arcadiatripper.com/ko/flipper/#direct)를 확인할 수 있습니다. 현재 공개된 빌드 25는 ZIP입니다. [검증 결과와 Mac 인수인계](docs/WINDOWS-PORTABLE.ko.md)를 함께 확인하세요.
 
 Browse instruments and effects, compare versions and download files. On Windows x64, select **Install** or **Update** for flipper 0.9.0 Beta VST3. For open-source plug-ins, choose **Run installer** or **Open ZIP**, complete the installation, then choose **Rescan after installation**. On Mac, open your download in Finder. Update the app itself separately in **Settings → Updates → Manager update**.
 
@@ -34,7 +34,7 @@ The second command also accepts a directory containing both official flipper ZIP
 
 ### Mac
 
-Use Xcode 26 or later on a Mac to compile the Icon Composer asset and Universal executable.
+Use Xcode 26 or later on a Mac to compile the Icon Composer asset and Universal executable. CI builds on macOS 26. Select the optional Intel check to run the same extracted Universal ZIP on an Intel Mac.
 
 ```sh
 sh tests/mac.sh
