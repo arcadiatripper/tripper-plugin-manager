@@ -1,6 +1,6 @@
-# Crystal Aero · tripper
+# Sky Bloom · tripper
 
-Windows 0.2.1에 적용한 시안은 **B · Crystal Aero**입니다. 실행 파일은 `native/windows/Tripper.ico`를 포함하므로 일반 Windows 빌드에서 그림을 다시 만들 필요가 없습니다.
+Windows 0.2.1 개발 빌드의 아이콘은 **Sky Bloom**입니다. 맑은 하늘과 흰 구름이 비치는 유리 표면에 파란색 도트로 소문자 t를 표현했습니다. 실행 파일은 `native/windows/Tripper.ico`를 포함하므로 일반 Windows 빌드에서 그림을 다시 만들 필요가 없습니다.
 
 ## 다시 만들기
 
@@ -13,9 +13,9 @@ npm run export --prefix tools/icon
 npm test --prefix tools/icon
 ```
 
-- `proof`는 A Clear Sky Glass, B Crystal Aero, C Soft Frutiger Aero의 PNG를 `previews/sky-glass/{A,B,C}`에 만듭니다.
-- `export`는 B의 2048px 원본, 모든 크기별 PNG, `Tripper.ico`, `Tripper.iconset`을 `previews/sky-glass/B`에 만듭니다. 다른 시안을 내보내려면 `node tools/icon/generate.cjs export A`처럼 시안을 지정하세요.
-- `test`는 저장된 Windows ICO와 `tools/icon/Crystal-Aero-2048.png`를 새로 렌더링한 결과와 픽셀 단위로 대조합니다. 투명한 모서리, 소문자 t, 노란 도트, 비활성 도트의 대비도 확인합니다.
+- `proof`는 현재 디자인과 기존 세 가지 디자인의 PNG를 `previews/sky-glass` 아래 각 디자인 폴더에 만듭니다. 현재 디자인만 보려면 `node tools/icon/generate.cjs proof sky-bloom`을 실행하세요.
+- `export`는 기본 디자인인 `sky-bloom`의 2048px 원본, 크기별 PNG, `Tripper.ico`, `Tripper.iconset`을 `previews/sky-glass/sky-bloom`에 만듭니다. 초기 디자인은 `node tools/icon/generate.cjs export B`처럼 따로 지정할 수 있습니다. 초기 세트의 A는 Clear Sky Glass, B는 Crystal Aero, C는 Soft Frutiger Aero입니다. Sky Bloom을 내보낼 때는 기본값을 사용하거나 `sky-bloom`을 지정하세요.
+- `test`는 저장된 Windows ICO와 `tools/icon/Sky-Bloom-2048.png`를 새로 렌더링한 결과와 픽셀 단위로 대조합니다. 투명한 모서리, 파란색 소문자 t, 노란 도트, 비활성 도트의 대비와 어두운 작업표시줄에서 보이는 흰색 및 하늘색 면적도 확인합니다.
 - 출력은 미리보기 폴더에만 기록됩니다. 새 디자인을 반영할 때는 미리보기를 검토한 후 ICO와 2048px 원본을 각각 위 두 경로에 복사하고 테스트를 다시 실행하세요.
 
 ## 원본과 도트
@@ -24,7 +24,7 @@ npm test --prefix tools/icon
 
 `render.cjs`는 `assets/tripper.svg`의 첫 글자에서 원 중심과 활성 상태를 읽습니다. 다섯 열과 아홉 행 중 글자가 있는 일곱 행을 가운데 맞추고 마지막 도트에 노란색을 적용합니다. 글자 바깥에도 같은 간격으로 음각을 그립니다. 가장자리에서는 굴절에 맞춰 점이 흐려집니다.
 
-각 해상도에서 렌더링을 새로 합니다. 작은 크기에서는 도트 간격과 반지름을 조절하고 유리의 눈부심을 줄입니다. 16px에서는 한 칸이 2px이고 활성 도트 중심이 픽셀 중앙에 놓입니다. 배경을 제외하는 크기 조건은 없습니다.
+각 해상도에서 렌더링을 새로 합니다. 작은 크기에서는 도트 간격과 반지름을 조절하고 유리의 눈부심을 줄입니다. 16px에서는 한 칸이 2px이고 활성 도트 중심이 픽셀 중앙에 놓입니다. 24px와 36px에서는 픽셀 경계에 걸치는 배경 도트의 반지름을 키웠습니다. 모든 크기에서 배경 도트를 그립니다.
 
 ## Windows에서 검증하기
 
@@ -41,10 +41,10 @@ npm test --prefix tools/icon
 
 ## Mac에서 ICNS 만들기
 
-소스 ZIP에는 B의 `Tripper.iconset`이 포함돼 있습니다. 저장소만 있는 경우 먼저 `export`를 실행하세요. 16·32·128·256·512pt의 기본 이미지와 각 2배 이미지까지 총 10개입니다. Mac에서 [Apple의 iconutil](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)을 사용해 미리보기용 파일을 만들 수 있습니다.
+Sky Bloom 소스 ZIP에는 `Tripper.iconset`이 포함돼 있습니다. 저장소만 있는 경우 먼저 `export`를 실행하세요. 16·32·128·256·512pt의 기본 이미지와 각 2배 이미지까지 총 10개입니다. Mac에서 [Apple의 iconutil](https://developer.apple.com/library/archive/documentation/GraphicsAnimation/Conceptual/HighResolutionOSX/Optimizing/Optimizing.html)을 사용해 미리보기용 파일을 만들 수 있습니다.
 
 ```sh
-iconutil -c icns -o previews/sky-glass/B/Tripper.icns previews/sky-glass/B/Tripper.iconset
+iconutil -c icns -o previews/sky-glass/sky-bloom/Tripper.icns previews/sky-glass/sky-bloom/Tripper.iconset
 ```
 
 이 과정은 기존 `native/mac/Tripper.icns`를 변경하지 않습니다. macOS 앱에 반영할 때는 Finder와 Dock에서 결과를 먼저 확인하세요.

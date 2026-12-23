@@ -6,7 +6,9 @@ const { PNG } = require('pngjs')
 const sky = PNG.sync.read(fs.readFileSync(path.join(__dirname, 'sky.png')))
 const crystal = PNG.sync.read(fs.readFileSync(path.join(__dirname, 'crystal.png')))
 
+const selected = 'sky-bloom'
 const styles = {
+  'sky-bloom': { name: 'Sky Bloom', half: 0.472, corner: 0.222, lip: 0.055, pitch: 0.1005 },
   A: { name: 'Clear Sky Glass', half: 0.47, corner: 0.217, lip: 0.032, pitch: 0.104, pearl: false },
   B: { name: 'Crystal Aero', half: 0.472, corner: 0.225, lip: 0.069, pitch: 0.099, pearl: false },
   C: { name: 'Soft Frutiger Aero', half: 0.471, corner: 0.274, lip: 0.05, pitch: 0.105, pearl: true }
@@ -59,7 +61,7 @@ function geometry(style, size) {
   const tiny = size <= 20
   const pitch =
     { 16: 2, 20: 2.5, 24: 3, 28: 3.15, 30: 3.3, 32: 3.52, 36: 4, 40: 4.36, 48: 5.1 }[size] || size * style.pitch
-  return {
+  const grid = {
     pitch,
     cx: size / 2 + (tiny ? 0.5 : 0),
     cy: size / 2 + (size === 16 ? -0.5 : tiny ? 0.5 : 0),
@@ -70,12 +72,24 @@ function geometry(style, size) {
     lip: mix(style.lip, 0.038, hint),
     hint
   }
+  if (style === styles['sky-bloom']) {
+    // Match the diameter to the pixel phase. At 24 and 36 px each pit spans four pixels.
+    grid.lip = mix(style.lip, 0.047, hint)
+    grid.radius = { 16: 0.354, 20: 0.408, 24: 0.375 }[size] || mix(0.38, 0.401, hint)
+    grid.pit = { 20: 0.222, 24: 0.251, 36: 0.254 }[size] || mix(0.225, 0.211, hint)
+    if (size === 32) {
+      grid.cx -= 0.5
+      grid.cy += 0.5
+    }
+  }
+  return grid
 }
 
 function render(key, size) {
   const style = styles[key]
-  if (!style || !Number.isInteger(size) || size < 16 || size > 4096) throw Error('Unsupported artwork request')
-  const cut = key === 'B',
+  if (!Object.hasOwn(styles, key) || !Number.isInteger(size) || size < 16 || size > 4096) throw Error('Unsupported artwork request')
+  const bloom = key === 'sky-bloom',
+    cut = key === 'B',
     soft = key === 'C',
     clear = key === 'A'
   const { pitch, cx, cy, radius, pit, half, corner, lip, hint } = geometry(style, size)
@@ -112,6 +126,170 @@ function render(key, size) {
     return mix(mix(p[idx + 3], p[idx + 7], rx), mix(p[idx + w + 3], p[idx + w + 7], rx), ry) / 255
   }
 
+  // Map the reflection asset along the normal so the corners do not stretch.
+  // Its outer boundary is x=53..1187, y=66..1193 in crystal.png.
+  function crystalReflection(x, y, nx, ny, depth, edge) {
+    const nx0 = (x - nx * (corner - depth)) / (half - corner)
+    const ny0 = (y - ny * (corner - depth)) / (half - corner)
+    const offset = 4 + edge * 50
+    return texture(crystal, 620 + nx0 * 286 + nx * (281 - offset), 630 + ny0 * 284 + ny * (279 - offset))
+  }
+
+  // Sky Bloom. Refract the cloud bank into the lower face and keep the
+  // higher-frequency reflections away from the engraved grid at small sizes.
+  function skyBloomGlass(x, y, nx, ny, depth, edge, sun, bend) {
+    const detail = 1 - hint
+    const side = sat(0.48 + sun * 0.64)
+    const zoom = 1.02 + 0.44 * (x * x + y * y)
+    texture(
+      sky,
+      reflect(0.495 + x * zoom - nx * bend * 0.54) * (sky.width - 1.001),
+      reflect(0.52 + y * zoom - ny * bend * 0.63 + 0.095 * x * x + 0.055) * (sky.height - 1.001)
+    )
+    const cloud = band(102, 238, R)
+    const white = band(172, 255, R)
+    const faceLight = band(0.03, 0.19, depth)
+    const inner = band(0.33, 1.26, edge)
+    const middle = oval(x, y, -0.055, 0.025, 0.31, 0.44)
+    const ice = 0.3 + 0.7 * band(-0.39, 0.4, y)
+    const deep = 0.5 + 0.5 * sin(7 * x - 6 * y - 0.9)
+    glaze(0, 178 + 58 * ice, 255, (0.29 + 0.15 * hint) * (1 - cloud))
+    glaze(0, 142, 255, 0.43 * oval(x, y, 0.31, -0.24, 0.36, 0.23) * (1 - cloud))
+    light(0.81 * white + 0.41 * oval(x, y, -0.19, -0.265, 0.18, 0.34))
+    light((0.18 + 0.14 * hint) * faceLight + 0.18 * ice)
+    light((0.47 + 0.08 * hint) * middle)
+
+    // The upper face catches the sun. The lower edge reflects the bright clouds.
+    const curve = y - (-0.235 - 0.392 * x - 0.231 * x * x)
+    light(inner * (0.32 + 0.27 * band(-0.26, 0.02, y)) * band(0.006, -0.009, curve))
+    light(inner * 0.36 * bell(curve / 0.0039) * detail)
+    glaze(0, 154, 255, 0.71 * oval(x, y, 0.27, 0.177, 0.24, 0.168))
+    glaze(0, 198, 255, 0.52 * oval(x, y, -0.363, 0.006, 0.12, 0.235))
+    light(0.56 * oval(x, y, -0.25, 0.348, 0.29, 0.16))
+    light((0.89 - 0.13 * hint) * band(-0.013, 0.152, y + 0.037) * band(0.22, -0.32, x) * (0.68 + 0.32 * cloud))
+    light(0.39 * band(0.14, 0.356, y))
+    light(0.43 * oval(x, y, 0.182, -0.113, 0.142, 0.172))
+    light(0.37 * oval(x, y, 0.011, 0.24, 0.17, 0.136))
+    light(0.34 * oval(x, y, 0.32, 0.361, 0.108, 0.083))
+    alpha = 0.868 + 0.111 * cloud + 0.048 * faceLight
+    const wavelet = y - 0.341 + 0.046 * cos(6.7 * x - 0.7) + 0.095 * x
+    const twin = y - 0.378 - 0.04 * cos(6 * x + 1.2) - 0.036 * x
+    light(inner * (0.2 + 0.21 * deep) * bell(wavelet / 0.022) * detail)
+    light(inner * (0.22 + 0.45 * deep) * bell(twin / 0.008) * detail)
+
+    // Broad white rim, with narrow blue and cyan reflections at the inner edge.
+    if (edge < 2.6) {
+      const stripe = sin(x * 9.2 - y * 6.7 + 1.7 * nx + 3.8 * ny + sat(edge) * 1.4)
+      const ripple = sin(15 * x + 16 * y + nx * 2 - ny * 2)
+      const lit = sat(0.42 + 0.43 * sun + 0.29 * stripe)
+      const face = 1 - band(0.78, 1.12, edge)
+      const hard = 1 - 0.83 * hint
+      glaze(0, 112, 254, (0.66 - 0.22 * lit) * bell((edge - 1.075) / 0.38))
+      glaze(0, 221, 255, (0.44 + 0.25 * deep) * bell((edge - 1.37 - 0.15 * stripe) / 0.39))
+      light(hard * (0.49 + 0.34 * lit) * bell((edge - 1.18 - 0.096 * stripe) / 0.103))
+      glaze(0, 155 + 72 * lit, 254, (0.75 - 0.15 * lit) * face)
+      light((0.31 + 0.42 * lit) * face)
+      light((0.89 + 0.11 * side) * band(0.78, 0.16, edge))
+      light(hard * (0.93 + 0.08 * stripe) * bell((edge - 0.411 - 0.119 * stripe) / 0.139))
+      glaze(0, 98, 217, hard * (0.71 - 0.17 * lit) * bell((edge - 0.637 - 0.107 * ripple) / 0.087))
+      glaze(0, 211, 255, hard * (0.53 - 0.26 * stripe) * bell((edge - 0.78 - 0.081 * stripe) / 0.111))
+      light(hard * (0.84 + 0.15 * side) * bell((edge - 0.815 - 0.107 * stripe) / 0.064))
+      light(hard * 0.77 * bell((edge - 0.982 + 0.064 * ripple) / 0.04))
+      light(hard * 0.63 * bell((edge - 0.343 + 0.105 * ripple) / 0.041))
+      alpha = mix(alpha, 0.994, face)
+    }
+    if (edge < 1.72) {
+      const r0 = R, g0 = G, b0 = B
+      const strength = crystalReflection(x, y, nx, ny, depth, edge)
+      const blend = 0.83 * band(1.47, 0.85, edge) * band(0.04, 0.36, strength) *
+        (0.86 + 0.14 * strength) * (1 - 0.81 * hint)
+      // Tint neutral reflections but leave the spectral glints intact.
+      const value = (R * 0.28 + G * 0.57 + B * 0.15) / 255
+      const chroma = band(20, 64, max(R, G, B) - min(R, G, B))
+      const dye = (1 - chroma * 0.81) * 0.83
+      R = mix(R, 255 * band(0.43, 0.93, value), dye)
+      G = mix(G, 84 + 171 * band(0.33, 0.95, value), dye)
+      B = mix(B, 222 + 33 * value, dye)
+      glaze(r0, g0, b0, 1 - blend)
+      glaze(10, 119, 211, (0.64 - 0.33 * side) * detail * band(0.104, 0.016, edge))
+      light((0.88 + 0.1 * side) * bell((edge - 0.108) / 0.044))
+      light(0.47 * bell((edge - 0.251) / 0.224))
+      alpha = mix(alpha, 0.81 + 0.187 * strength, 0.65 * blend)
+      light(hint * 0.58 * band(1.24, 0.45, edge))
+    }
+    light((0.9 - 0.13 * hint) * oval(x, y, -0.316, -0.36, 0.133, 0.112))
+    light((0.83 - 0.23 * hint) * oval(x, y, 0.351, 0.359, 0.134, 0.082))
+    alpha = mix(alpha, 0.996, 0.87 * hint)
+    if (size < 96) {
+      // Keep the glyph distinct from the blue caustics on a dark taskbar.
+      const floorLight = band(194, 111, 0.2 * R + 0.72 * G + 0.08 * B)
+      light((0.35 + 0.23 * hint) * band(94, 32, size) * floorLight * band(0.052, 0.172, depth))
+    }
+    if (hint) {
+      light(hint * 0.26 * oval(x, y, 0.054, (cy + 3 * pitch) * inv - 0.5, 0.153, 0.083))
+      light(0.26 * band(25, 20, size) * oval(x, y, 0.238, 0.045, 0.149, 0.323))
+    }
+  }
+
+  function skyBloomDot(active, u, v, dist, depth) {
+    const detail = 1 - hint
+    if (!active) {
+      // Recessed dots remain visible even where the white reflection crosses the grid.
+      if (dist >= 1.34) return
+      const strength = band(0.52 * lip, 0.068 + 0.55 * lip, depth)
+      const dir = 0.39 * u + 0.91 * v
+      const core = band(1, 0.77, dist)
+      const ring = bell((dist - 0.956) / 0.12)
+      glaze(0, 93, 190, strength * core * (0.173 + (size === 24 ? 0.258 : 0.159) * hint - 0.056 * dir))
+      light(strength * core * detail * (0.047 + 0.076 * dir))
+      glaze(0, 90, 171, strength * detail * (0.136 - 0.158 * dir) * ring)
+      light(strength * detail * (0.26 + 0.43 * dir) * bell((dist - 1.004) / 0.112))
+      light(strength * detail * (0.19 + 0.16 * dir) * bell((dist - 0.77) / 0.067))
+      alpha += strength * core * 0.074
+      return
+    }
+    // Fade the contact shadow before it reaches the next cell.
+    const contact = bell((dist - 0.981) / 0.144)
+    const cast = bell((u - 0.043) / 0.92) * bell((v - 0.213) / 1.101) * band(1.24, 1.005, dist)
+    glaze(0, 76, 177, (0.7 * cast + 0.23 * contact) * detail)
+    light(0.63 * detail * bell((dist - 1.067) / 0.059) * sat(-0.44 * u - 0.93 * v))
+    if (dist >= 1) return
+    alpha = 1
+    const gold = active === 2
+    const z = sqrt(1 - dist * dist)
+    const diffuse = sat(0.51 + 0.42 * z - 0.27 * u - 0.49 * v)
+    const rim = band(0.772, 0.995, dist)
+    if (gold) {
+      R = 255
+      G = mix(132, 217, diffuse)
+      B = mix(0, 34, diffuse)
+      glaze(255, 231, 32, 0.67 * bell((v - 0.32) / 0.47))
+      glaze(255, 251, 139, oval(u, v, 0.161, 0.649, 0.74, 0.328))
+      glaze(217, 104, 0, 0.91 * rim)
+    } else {
+      R = 0
+      G = 94 + 74 * diffuse
+      B = 231 + 24 * diffuse
+      glaze(0, 79, 240, 0.46 * bell((v - 0.079) / 0.43))
+      glaze(0, 218, 255, 0.93 * oval(u, v, 0.096, 0.589, 0.891, 0.403))
+      glaze(110, 251, 255, 0.87 * oval(u, v, 0.133, 0.687, 0.47, 0.175))
+      glaze(0, 70, 192, 0.93 * rim)
+    }
+    const cap = band(0.045, -0.044, v + 0.166 + 0.264 * u * u + 0.126 * u) * band(1, 0.732, dist)
+    light(cap * (0.265 + 0.27 * band(-0.22, -0.71, v)))
+    light(0.994 * oval(u, v, -0.314, -0.553, 0.285, 0.139))
+    light(0.51 * bell((dist - 0.783) / 0.041) * sat(-0.447 * u - 0.97 * v - 0.154))
+    light(0.45 * bell((dist - 0.74) / 0.05) * sat(0.68 * u + 0.74 * v))
+    light(0.98 * oval(u, v, -0.556, -0.348, 0.093, 0.085))
+    light(0.34 * oval(u, v, 0.33, 0.625, 0.28, 0.107))
+    light((0.35 - 0.11 * u - 0.106 * v) * bell((dist - 0.92) / 0.036))
+    if (!gold && size < 104) glaze(0, 96, 247, 0.39 * band(104, 42, size))
+    if (hint) {
+      if (gold) glaze(255, 179, 0, 0.92 * hint)
+      else glaze(0, 106, 236, 0.974 * hint)
+    }
+  }
+
   function sample(px, py) {
     const x = px * inv - 0.5,
       y = py * inv - 0.5,
@@ -141,6 +319,28 @@ function render(key, size) {
     const edge = depth / lip
     const sun = -nx * 0.56 - ny * 0.83
     const bend = square(sat(1 - edge))
+    const col = round((px - cx) / pitch),
+      row = round((py - cy) / pitch)
+    const active = glyph(col, row),
+      gold = active === 2
+    const a = (px - cx) / pitch - col,
+      b = (py - cy) / pitch - row
+    const r = active ? radius : pit
+    const u = a / r,
+      v = b / r,
+      dist = sqrt(u * u + v * v)
+    if (bloom) {
+      skyBloomGlass(x, y, nx, ny, depth, edge, sun, bend)
+      skyBloomDot(active, u, v, dist, depth)
+      if (ax > 0.26 || ay > 0.32) {
+        const gx = x + 0.333, gy = y + 0.425
+        const flare = oval(x, y, -0.312, -0.43, 0.059, 0.034) + 0.89 * oval(x, y, 0.362, 0.397, 0.064, 0.029)
+        const glint = bell(gx / 0.0022) * bell(gy / 0.052) + bell((gy + 0.27 * gx) / 0.0028) * bell(gx / 0.065)
+        light((1 - hint) * (flare + 0.94 * glint))
+      }
+      return sat(alpha)
+    }
+
     const zoom = (soft ? 0.86 : 0.98) + (soft ? 0.44 : 0.18) * (x * x + y * y)
     const lx = x * zoom,
       ly = y * zoom
@@ -228,20 +428,11 @@ function render(key, size) {
       light((0.7 + 0.26 * lit) * bell((edge - 0.072) / 0.034))
     }
 
-    // Follow the blank's normal to map a narrow optical edge without stretching
-    // corners. The reflection asset has its outer boundary at x=53..1187, y=66..1193.
     if (edge < 1.72) {
       const r0 = R,
         g0 = G,
         b0 = B
-      const nx0 = (x - nx * (corner - depth)) / (half - corner)
-      const ny0 = (y - ny * (corner - depth)) / (half - corner)
-      const offset = 4 + edge * 50
-      const strength = texture(
-        crystal,
-        620 + nx0 * 286 + nx * (281 - offset),
-        630 + ny0 * 284 + ny * (279 - offset)
-      )
+      const strength = crystalReflection(x, y, nx, ny, depth, edge)
       const blend =
         (clear ? 0.79 : cut ? 0.98 : 0.59) *
         band(1.63, 0.8, edge) *
@@ -251,16 +442,6 @@ function render(key, size) {
       alpha = mix(alpha, strength, 0.65 * blend)
       light(0.39 * bell((edge - 0.064) / 0.032))
     }
-    const col = round((px - cx) / pitch),
-      row = round((py - cy) / pitch)
-    const active = glyph(col, row),
-      gold = active === 2
-    const a = (px - cx) / pitch - col,
-      b = (py - cy) / pitch - row
-    const r = active ? radius : pit
-    const u = a / r,
-      v = b / r,
-      dist = sqrt(u * u + v * v)
     if (!active) {
       // The pits remain at every size. On a narrow rim they dissolve into the glass.
       if (dist < 1.36) {
@@ -365,4 +546,4 @@ function render(key, size) {
     }
   return PNG.sync.write(png, { deflateLevel: 9, colorType: 6 })
 }
-module.exports = { render, styles, geometry, glyph }
+module.exports = { render, styles, geometry, glyph, selected }

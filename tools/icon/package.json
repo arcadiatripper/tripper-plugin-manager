@@ -6,7 +6,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "proof": "node generate.cjs proof",
-    "export": "node generate.cjs export B",
+    "export": "node generate.cjs export",
     "test": "node check.cjs"
   },
   "dependencies": { "pngjs": "7.0.0" }

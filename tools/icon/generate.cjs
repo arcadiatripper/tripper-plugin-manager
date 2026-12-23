@@ -4,7 +4,7 @@
 const path = require('node:path'),
   fs = require('node:fs'),
   crypto = require('node:crypto')
-const { render, styles } = require('./render.cjs')
+const { render, styles, selected } = require('./render.cjs')
 const root = path.resolve(__dirname, '../../previews/sky-glass')
 // Caption, taskbar and large window icons at each scale step from 100% through 400%.
 const scales = Array.from({ length: 13 }, (_, i) => 1 + i / 4)
@@ -34,7 +34,7 @@ function windowsICO(images) {
   return Buffer.concat(files)
 }
 function generate(key, mode) {
-  if (!Object.hasOwn(styles, key)) throw Error('Select A, B or C')
+  if (!Object.hasOwn(styles, key)) throw Error('Select ' + Object.keys(styles).join(', '))
   const dir = path.join(root, key)
   fs.mkdirSync(dir, { recursive: true })
   const images = new Map()
@@ -66,7 +66,7 @@ function generate(key, mode) {
 if (require.main === module) {
   const [mode, key] = process.argv.slice(2)
   if (mode === 'proof') for (const k of key ? [key] : Object.keys(styles)) generate(k, mode)
-  else if (mode === 'export' && key) generate(key, mode)
-  else throw Error('Usage: node generate.cjs proof [A|B|C] or node generate.cjs export A|B|C')
+  else if (mode === 'export') generate(key || selected, mode)
+  else throw Error('Usage: node generate.cjs proof|export [style]')
 }
 module.exports = { sizes, desk, windowsICO, root }
