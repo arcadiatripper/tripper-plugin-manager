@@ -29,7 +29,7 @@ enum Sources {
               u.lastPathComponent.range(of:#"^[\p{L}\p{N} ()+._-]+$"#,options:.regularExpression) != nil else{return nil}
         return u
     }
-    static func publish(_ temp:URL,dir:URL,source:URL) throws ->URL{
+    static func quarantine(_ temp:URL,source:URL) throws {
         var file=temp, attrs=URLResourceValues()
         attrs.quarantineProperties=[
             kLSQuarantineTypeKey as String:kLSQuarantineTypeWebDownload,
@@ -38,6 +38,9 @@ enum Sources {
             kLSQuarantineAgentNameKey as String:"tripper plugin manager"
         ]
         try file.setResourceValues(attrs)
+    }
+    static func publish(_ file:URL,dir:URL,source:URL) throws ->URL{
+        try quarantine(file,source:source)
         let name=source.deletingPathExtension().lastPathComponent
         for i in 0...999 {
             let target=dir.appendingPathComponent(name+(i==0 ? "" : " (\(i))")).appendingPathExtension(source.pathExtension)

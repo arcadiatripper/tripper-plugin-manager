@@ -293,7 +293,9 @@ function about(body){
   const report=button(t('버그 제보','Report a bug'),()=>openReport(true),'link')
   report.id='aboutReport'
   about.append(flex(host&&button(t('매니저 업데이트','Manager update'),()=>settings('updates'),'link'),report))
-  about.append(hint(env.os==='win'&&env.installer?
+  about.append(hint(env.os==='mac'&&env.installer?
+    t('flipper 베타는 여기서 설치하거나 업데이트할 수 있습니다. 수동 다운로드와 다른 제품은 직접 설치하세요.','Install or update the flipper beta here. Manual downloads and other products require separate installation.'):
+    env.os==='win'&&env.installer?
     t('flipper의 Windows VST3는 설치 또는 업데이트를 선택하면 자동으로 설치됩니다. 수동 다운로드와 다른 제품은 직접 설치하세요.','Choose Install or Update for flipper VST3 on Windows. Manual downloads and other products require separate installation.'):
     t('오픈소스 악기와 이펙트를 찾고 설치한 버전을 관리합니다. 받은 파일은 직접 설치하세요.','Discover open-source instruments and effects and track installed versions. Install downloaded files manually.')))
   const privacy=box(t('개인정보와 네트워크','Privacy and network'),body)
@@ -357,7 +359,7 @@ function detail(id,same=false){
     const extra=document.createDocumentFragment()
     if(recipe){
       release.id='installSection'
-      release.firstChild.append(el('span','tag','Windows x64 · VST3 · '+byteText(recipe.size)))
+      release.firstChild.append(el('span','tag',(env.os==='mac'?'macOS · AU · VST3 · App · ':'Windows x64 · VST3 · ')+byteText(recipe.size)))
     }
     const releaseID=isGrain(p)?'grain':p.id===TPM.ids.surge?'surge':p.id===TPM.ids.dexed?'dexed':'oas'
     if(!p.beta)extra.append(hint([p.official?'GitHub Releases':'Open Audio Stack',p.date,t('확인 ','Checked ')+dateText(checks[releaseID]?.at)].filter(Boolean).join('  ·  ')))
@@ -448,7 +450,7 @@ function detail(id,same=false){
     release.append(extra)
     if(recipe){
       const info=el('details','notes package-source')
-      info.append(el('summary','',t('서명되지 않은 베타 · 출처 및 SHA-256','Unsigned beta · Source and SHA-256')),
+      info.append(el('summary','',env.os==='mac'?t('Apple 공증 전 베타 · 출처 및 SHA-256','Unnotarized beta · Source and SHA-256'):t('서명되지 않은 베타 · 출처 및 SHA-256','Unsigned beta · Source and SHA-256')),
         el('p','path',recipe.url),el('p','hash',recipe.hash))
       release.append(info)
     }

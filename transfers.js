@@ -156,13 +156,16 @@ let pluginJob=null
 // support from a filename, a catalog entry, or a manual product association.
 function installRecipe(p){
   const r=env.installer
-  if(!host||env.os!=='win'||env.arch!=='x64'||!r||!p||!isGrain(p)||p.id!==r.id||p.version!==r.version)return null
+  if(!host||!r||!p||!isGrain(p)||p.id!==r.id||p.version!==r.version)return null
   if(!TPM.packagesFor(p,env).some(f=>f.url===r.url&&f.hash===r.hash&&f.size===r.size&&f.formats.includes('VST3')))return null
+  if(env.os==='mac')return p.beta?r:null
+  if(env.os!=='win'||env.arch!=='x64')return null
   if(p.installs.some(i=>i.format==='VST3'&&i.path?.toLowerCase()!==(env.standard[0]+'\\'+r.bundle).toLowerCase()))
     return {...r,status:'anotherCopy'}
   return r
 }
 const pluginAction=kind=>({
+  current:env.os==='mac'&&t('다시 설치','Reinstall'),
   install:t('설치','Install'),update:t('업데이트','Update'),replace:t('공식 베타로 교체','Switch to official beta')
 })[kind]
 const canStopPlugin=()=>pluginJob?.busy&&['checking','downloading','verifying'].includes(pluginJob.phase)
@@ -187,6 +190,12 @@ function pluginMessage(job){
     invalidPackage:['공식 배포 파일과 일치하지 않아 설치를 중단했습니다.','The package does not match the verified release. Installation stopped.'],
     newRelease:['공식 배포 정보가 바뀌었습니다. 업데이트를 확인해 주세요.','The published release changed. Check for updates before installing.'],
     rescan:['설치 후 버전을 확인할 수 없습니다. 다시 스캔하세요.','The installed version could not be confirmed. Rescan your plug-ins.']
+  }
+  if(env.os==='mac'){
+    text.inUse=['곡을 저장하고 DAW와 flipper를 종료한 뒤 다시 시도해 주세요.','Save your project and quit your DAW and flipper, then try again.']
+    text.restored=['번들 교체 또는 확인에 실패해 설치 전 상태로 복원했습니다.','Bundle replacement or verification failed. The previous installation state was restored.']
+    text.write=['설치 파일을 준비하거나 저장하지 못했습니다. 디스크 공간과 폴더 권한을 확인해 주세요.','Could not prepare or save the installation. Check disk space and folder permissions.']
+    if(job.mode==='current')text.done=['다시 설치 완료','Reinstallation complete']
   }
   const code=job.error||job.phase
   return Object.hasOwn(text,code)?t(...text[code]):errorMessage(code)
@@ -241,6 +250,9 @@ function pluginStatus(parent,job){
     const bytes=hint(byteText(job.bytes)+' / '+byteText(job.size));bytes.id='pluginBytes'
     block.append(bar,bytes)
   }else if(job.phase==='approval')block.append(hint(t('Windows 권한 요청 창에서 승인하거나 취소하세요.','Approve or cancel the Windows permission request.')))
+  else if(!job.busy&&!job.error&&env.os==='mac')block.append(hint(t(
+    'Apple 공증 전인 베타입니다. 보안 알림이 뜨면 출처를 확인하고 macOS의 안내를 따르세요. Logic Pro를 다시 열고 악기 목록에서 AU → tripper → flipper를 확인하세요.',
+    'This beta is not notarized by Apple. If prompted, verify the source and follow macOS security instructions. Reopen Logic Pro and check AU → tripper → flipper in the instrument list.')))
   else if(!job.busy&&!job.error)block.append(hint(t('DAW를 열고 악기 목록에서 flipper를 찾아보세요.','Open your DAW and look for flipper in your instruments.')))
   if(canStopPlugin()){
     const cancel=button(t('취소','Cancel'),cancelPlugin,'link')
@@ -256,7 +268,7 @@ function pluginStatus(parent,job){
 }
 function installActivity(parent){
   const job=pluginJob
-  const section=box(job.name+'  ·  Windows VST3',parent)
+  const section=box(job.name+(env.os==='mac'?'  ·  macOS AU · VST3 · App':'  ·  Windows VST3'),parent)
   pluginStatus(section,job)
   const controls=flex(button(t('자세히','Details'),()=>detail(job.product),'link'))
   if(!job.busy)controls.append(button(t('목록에서 빼기','Dismiss'),()=>{pluginJob=null;updateActivity()},'link'))
@@ -270,7 +282,7 @@ function installControls(section,options,p,r){
   if(show)pluginStatus(section,job)
   if(!job?.busy){
     if(!show&&r.status==='current'){
-      const ok=el('strong','positive',t('설치됨 · ','Installed · ')+versionText(r.installed)+' · VST3')
+      const ok=el('strong','positive',t('설치됨 · ','Installed · ')+versionText(r.installed)+(env.os==='mac'?' · AU · VST3 · App':' · VST3'))
       ok.id='pluginStatus';section.append(ok)
     }else if(!action&&r.status!=='current'&&!show)
       section.append(el('p','warning-text',pluginMessage({error:r.status})))
@@ -280,13 +292,16 @@ function installControls(section,options,p,r){
         r.status==='update'?t('현재 버전 '+versionText(r.installed)+'을 백업하고 업데이트합니다.','The current version '+versionText(r.installed)+' will be backed up before updating.'):
         t('VST3를 자동으로 설치하고 다시 스캔합니다.','Installs VST3 and rescans automatically.')
       const closeDAW=job?.error==='inUse'||job?.error==='restored'?'':t('곡을 저장하고 DAW를 종료하세요. ','Save your project and close your DAW. ')
-      section.append(hint(note+' '+closeDAW+t('Windows에서 관리자 승인을 요청할 수 있습니다.','Windows may ask for administrator approval.')))
+      if(env.os==='mac')section.append(hint(t(
+        'AU, VST3와 앱을 함께 설치하고 자동으로 다시 스캔합니다. 기존 버전은 먼저 백업합니다.',
+        'Installs AU, VST3 and the app together, then rescans. Existing versions are backed up first.')))
+      else section.append(hint(note+' '+closeDAW+t('Windows에서 관리자 승인을 요청할 수 있습니다.','Windows may ask for administrator approval.')))
       const install=button(job?.error?t('다시 시도','Retry'):action,()=>startPlugin(p),'action primary')
       install.id='pluginInstall';install.disabled=manager.applying||hasPending()||scanning
       options.append(install)
       if(install.disabled)section.append(hint(t('진행 중인 작업이 끝나면 설치할 수 있습니다.','Installation is available after the current task finishes.')))
     }
-    if(job?.error==='rescan'||!action&&r.status!=='current'){
+    if(job?.error==='rescan'||job?.error==='changed'||!action&&r.status!=='current'){
       const retry=button(t('다시 스캔','Rescan'),()=>{pluginJob=null;activityBadge();send('scan')})
       retry.disabled=scanning;options.append(retry)
     }

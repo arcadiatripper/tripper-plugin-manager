@@ -173,7 +173,17 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
           settings('paths')
           if(!$('modal').open||env.standard.length!==8)throw Error('paths')
           closePanel();go('all')
+          if(primary.beta){
+            const recipe=installRecipe(primary)
+            if(!recipe)throw Error('Mac flipper recipe')
+            detail(primary.id)
+            const action=pluginAction(recipe.status)
+            if(action&&($('pluginInstall')?.textContent!==action||!$('pluginManual')))throw Error('Mac flipper actions')
+            if($('installSection')?.textContent.includes('Windows'))throw Error('Windows install text')
+            closePanel()
+          }
           detail(TPM.ids.dexed)
+          if($('pluginInstall'))throw Error('third-party install')
           if(!$('modal').open||!selectedFiles(groupsByID.get(TPM.ids.dexed)).length)throw Error('dexed')
           closePanel()
           if(\(live ? "true":"false")){

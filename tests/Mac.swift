@@ -13,6 +13,7 @@ import CryptoKit
             tests+=1
         }
         func fixture(_ name:String)throws->String {try String(contentsOfFile:"build/updates-test/"+name,encoding:.utf8)}
+        do{try FlipperTests.run(root,expect)}catch{print("FAIL flipper",error);exit(1)}
         let publicKey=try fixture("public.txt")
         let latest=try fixture("new.json")
         let release=ManagerUpdate.verified(latest,key:publicKey)

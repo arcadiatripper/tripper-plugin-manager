@@ -21,7 +21,12 @@ final class Host {
     private var scanning=false
     private let defaults=UserDefaults.standard
     private var receivePending=false
-    var hasDownload:Bool {tasks["download"] != nil || installing || confirming}
+    private let flipper=FlipperInstall(home:FileManager.default.homeDirectoryForCurrentUser.resolvingSymlinksInPath())
+    private var pluginState:FlipperInstall.State?
+    private var pluginID:String?
+    private var pluginBackup:URL?
+    private var pluginCancelled=false
+    var hasDownload:Bool {pluginID != nil || tasks["download"] != nil || installing || confirming}
     var onDownloadClosed:(()->Void)?
     private var downloads:URL {
         if !dest.isEmpty{return URL(fileURLWithPath:dest,isDirectory:true)}
@@ -39,7 +44,7 @@ final class Host {
     private func paths()->Payload{
         ["folders":roots,"download":downloads.path,"changed":!dest.isEmpty,"standard":Inventory.standard.map{$0.path}]
     }
-    func scan(){
+    func scan(completion:(()->Void)?=nil){
         guard !scanning else{receivePending=true;return}
         scanning=true
         let folders=roots
@@ -47,10 +52,13 @@ final class Host {
         DispatchQueue.global(qos:.userInitiated).async{
             var result=Inventory()
             result.scan(Inventory.standard+folders.map{URL(fileURLWithPath:$0)},required:Set(folders))
+            let state=self.flipper.scanned(result.items)
             DispatchQueue.main.async{
+                self.pluginState=state
                 self.locations=result.locations
                 self.scanning=false
-                self.emit("inventory",["items":result.items,"warnings":result.warnings])
+                self.emit("inventory",["items":result.items,"warnings":result.warnings,"installer":state.recipe])
+                completion?()
                 if self.receivePending{self.receivePending=false;self.scan()}
             }
         }
@@ -86,12 +94,18 @@ final class Host {
             if slot=="download"{self.onDownloadClosed?()}
         }
     }
-    func stop(){cancellingUpdate=true;reportTask?.cancel();for task in tasks.values{task.cancel()}}
+    func stop(){pluginCancelled=true;cancellingUpdate=true;reportTask?.cancel();for task in tasks.values{task.cancel()}}
     func handle(_ msg:Payload){
         guard !closing && !installing && !confirming else{return}
         let cmd=msg["cmd"] as? String ?? ""
         let id=msg["id"] as? String ?? ""
+        if pluginID != nil && ["scan","choose","removeRoot","cancel","init"].contains(cmd){return}
         switch cmd{
+        case "installPlugin":startPlugin(msg,id)
+        case "cancelPlugin":
+            if pluginID==id{pluginCancelled=true;tasks["plugin"]?.cancel()}
+        case "showPluginBackup":
+            if let backup=pluginBackup{NSWorkspace.shared.activateFileViewerSelecting([backup])}
         case "init":
             let v=ProcessInfo.processInfo.operatingSystemVersion
             var d=paths()
@@ -129,7 +143,7 @@ final class Host {
             }else{emit("error",["error":"gone"])}
         case "checkManager":checkManager()
         case "report":
-            guard !testing,reportTask==nil,!fetchingUpdate,let request=Report.request(msg) else{
+            guard !testing,pluginID==nil,reportTask==nil,!fetchingUpdate,let request=Report.request(msg) else{
                 emit("report",["id":id,"ok":false]);return
             }
             reportTask=Report().submit(request){ [weak self] ok in
@@ -263,5 +277,101 @@ private extension Host {
                 }
             }
         }
+    }
+}
+
+private extension Host {
+    func dawRunning()->Bool {
+        NSWorkspace.shared.runningApplications.contains{
+            FlipperInstall.busy($0.localizedName ?? "",$0.bundleIdentifier ?? "") ||
+            FlipperInstall.busy($0.bundleURL?.deletingPathExtension().lastPathComponent ?? "","")
+        }
+    }
+    func confirmPlugin(_ mode:String)->Bool {
+        let ko = !prefs.contains("\"language\":\"en\"")
+        let action=mode=="current" ? (ko ? "다시 설치":"Reinstall") :
+            mode=="update" ? (ko ? "업데이트":"Update") : (ko ? "설치":"Install")
+        let alert=NSAlert()
+        alert.messageText=ko ? "flipper 0.9.0 Beta \(action)" : "\(action) flipper 0.9.0 Beta"
+        let paths=zip(["AU","VST3",ko ? "앱":"App"],FlipperInstall.destinations).map{"\($0)  ~/\($1)"}.joined(separator:"\n")
+        alert.informativeText="GitHub Releases · \(FlipperInstall.product)\n" +
+            (ko ? "압축을 풀기 전에 크기(47,540,704바이트)와 SHA-256을 검증합니다." :
+                  "File size (47,540,704 bytes) and SHA-256 are verified before extraction.") +
+            "\n\n"+paths+"\n\n"+(ko ? "기존 버전 백업":"Previous version backup")+"\n~/"+FlipperInstall.backups +
+            "\n\n"+(ko ? "Apple 공증 전인 베타입니다. 곡을 저장하고 DAW와 flipper를 종료해 주세요." :
+                        "This beta is not notarized by Apple. Save your work and quit your DAW and flipper.")
+        alert.addButton(withTitle:ko ? "취소":"Cancel")
+        alert.addButton(withTitle:action)
+        confirming=true
+        defer{confirming=false}
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+    func startPlugin(_ msg:Payload,_ id:String){
+        typealias F=FlipperInstall
+        func reject(_ error:String){emit("pluginDone",["id":id,"error":error])}
+        guard !testing,!hasDownload,!scanning,reportTask==nil else{return reject("busy")}
+        guard id.range(of:#"\A[0-9]{1,24}\z"#,options:.regularExpression) != nil,
+              let expected=pluginState,["install","update","current"].contains(expected.status),
+              msg["product"] as? String==F.product,msg["version"] as? String==F.version,
+              msg["hash"] as? String==F.hash,msg["mode"] as? String==expected.status,
+              msg["stamp"] as? String==expected.stamp else{return reject("changed")}
+        guard !dawRunning() else{return reject("inUse")}
+        guard confirmPlugin(expected.status),!closing else{return reject("cancelled")}
+        guard !dawRunning() else{return reject("inUse")}
+        let fm=FileManager.default
+        let work=fm.temporaryDirectory.appendingPathComponent("tripper-"+UUID().uuidString)
+        do{try fm.createDirectory(at:work,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])}
+        catch{return reject("write")}
+        pluginID=id;pluginCancelled=false;pluginBackup=nil
+        func phase(_ name:String,_ bytes:Int64=0){emit("pluginProgress",["id":id,"phase":name,"bytes":bytes])}
+        func finish(_ error:String?,_ backup:URL?=nil){
+            try? fm.removeItem(at:work)
+            tasks["plugin"]=nil;pluginID=nil;installing=false;pluginBackup=backup
+            var out:Payload=["id":id,"version":F.version,"mode":expected.status]
+            if let error=error{out["error"]=error}
+            if let backup=backup{out["backup"]=backup.path}
+            emit("pluginDone",out)
+            onDownloadClosed?()
+        }
+        phase("downloading")
+        let task=Transfer(source:F.source,limit:F.bytes,expected:F.hash,directory:work,progress:{ bytes in
+            DispatchQueue.main.async{if !self.pluginCancelled{phase("downloading",bytes)}}
+        }){ response in
+            DispatchQueue.main.async{
+                if self.pluginCancelled{return finish("cancelled")}
+                guard let name=response["name"] as? String else{return finish(response["error"] as? String ?? "invalidPackage")}
+                phase("verifying")
+                DispatchQueue.global(qos:.userInitiated).async{
+                    let stage=work.appendingPathComponent("stage")
+                    var backup:URL?
+                    do{
+                        try self.flipper.extract(work.appendingPathComponent(name),into:stage)
+                        let proceed=DispatchQueue.main.sync{()->Bool in
+                            if self.pluginCancelled || self.closing{return false}
+                            self.installing=true;phase("installing");return true
+                        }
+                        guard proceed else{DispatchQueue.main.async{finish("cancelled")};return}
+                        try self.flipper.commit(stage,expected:expected,backup:&backup,busy:{
+                            DispatchQueue.main.sync{self.dawRunning()}
+                        })
+                    }catch{
+                        let code=(error as? F.Failure)?.rawValue ?? "write"
+                        DispatchQueue.main.async{[backup] in
+                            if self.pluginCancelled{return finish("cancelled")}
+                            if ["restored","recovery","changed"].contains(code){
+                                self.installing=true
+                                self.scan{finish(code,backup)}
+                            }else{finish(code,backup)}
+                        }
+                        return
+                    }
+                    DispatchQueue.main.async{[backup] in
+                        phase("rescanning")
+                        self.scan{finish(nil,backup)}
+                    }
+                }
+            }
+        }
+        tasks["plugin"]=task;task.start()
     }
 }

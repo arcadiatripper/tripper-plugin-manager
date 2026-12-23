@@ -168,8 +168,7 @@ function applyPrefs(){
 }
 function rebuild(){
   products=TPM.catalogWithLocal(feeds.oas,feeds,installed||[],prefs.links,env)
-  // Only a verified, older Windows installation is eligible for a beta update.
-  // Other platforms keep the existing opt-in beta policy.
+  // Only the native installer can flag a beta for an in-app update.
   for(const p of products)if(p.state==='beta'&&installRecipe(p)?.status==='update')p.state='update'
   groupsByID=new Map(products.map(p=>[p.id,p]))
   regroup()

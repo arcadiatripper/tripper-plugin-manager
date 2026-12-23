@@ -197,6 +197,36 @@ try{
    check(TPM.packagesFor(groups.tripper[0],env).length===1,'verified beta for this system')
    const betaFile=TPM.packagesFor(groups.tripper[0],env)[0]
    check(!$('pluginInstall'),'no unsupported install button')
+   if(!windowsFixture){
+     const product=TPM.ids.grain
+     const recipe={id:product,version:'0.9.0',size:betaFile.size,url:betaFile.url,hash:betaFile.hash,stamp:'test'}
+     const scan=(status,items,installed)=>fakeEvent('inventory',{items,installer:{...recipe,status,installed}})
+     scan('install',inventoryFixture.filter(i=>i.name!=='flipper'))
+     check($('pluginInstall')?.textContent==='설치'&&$('pluginManual')?.textContent==='수동 다운로드','Mac install and manual')
+     check(!$('installSection').textContent.includes('Windows')&&!modalText('관리자 승인')&&modalText('AU · VST3 · App'),'Mac only')
+     click('pluginManual')
+     check(activePanel==='review'&&modalText(TPM.githubFile(betaFile.url)),'Mac manual ZIP')
+     click('back')
+     scan('update',inventoryFixture,'0.8.1')
+     check($('pluginInstall').textContent==='업데이트'&&groups.updates.some(x=>x.id===product),'Mac update')
+     click('pluginInstall')
+     check(messages.at(-1).cmd==='installPlugin'&&!('path' in messages.at(-1)),'Mac native recipe')
+     fakeEvent('pluginDone',{id:pluginJob.id,error:'inUse'})
+     check(modalText('DAW와 flipper'),'Mac DAW guard')
+     click('pluginInstall')
+     const current=inventoryFixture.map(i=>i.name==='flipper'?{...i,version:'0.9.0'}:i)
+     scan('current',current,'0.9.0')
+     fakeEvent('pluginDone',{id:pluginJob.id,mode:'update',version:'0.9.0'})
+     check(modalText('AU → tripper → flipper')&&$('pluginInstall').textContent==='다시 설치','Mac rescan')
+     prefs.language='en';detail(product,true)
+     check($('pluginInstall').textContent==='Reinstall'&&$('pluginManual').textContent==='Manual download'&&modalText('not notarized'),'English Mac')
+     click('pluginInstall')
+     fakeEvent('pluginDone',{id:pluginJob.id,error:'restored'})
+     check(modalText('was restored'),'Mac rollback')
+     prefs.language='ko';pluginJob=null;activityBadge()
+     detail(TPM.ids.dexed);check(!$('pluginInstall'),'Mac third-party download only')
+     fakeEvent('inventory',{items:inventoryFixture,warnings:[]});detail(product)
+   }
    if(windowsFixture){
      const product=TPM.ids.grain
      const recipe={id:product,version:'0.9.0',bundle:'flipper.vst3',size:betaFile.size,url:betaFile.url,hash:betaFile.hash}

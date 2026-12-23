@@ -39,9 +39,11 @@ GitHub 요청 한도에 도달하면 **설정 → 업데이트**에서 다시 �
 3. **Windows x64**에서는 **설치** 또는 **업데이트**를 누르세요. 매니저가 공식 배포 정보와 ZIP, 번들 파일을 검증합니다. Windows가 관리자 승인을 요청하면 앱과 출처를 확인하세요. 취소하면 기존 설치가 유지됩니다.
 4. 매니저가 Windows 공용 VST3 폴더에 번들 전체를 설치한 뒤 다시 스캔합니다. 완료 메시지와 **내 플러그인**의 버전을 확인하세요. 사용 중이라는 안내가 뜨면 DAW와 플러그인 호스트를 닫고 **다시 시도**를 누르세요.
 
-같은 버전이지만 파일이 다르면 **공식 베타로 교체**가 표시됩니다. 기존 빌드를 유지하려면 그대로 두세요. 교체를 선택하면 추가 확인을 거칩니다. 업데이트와 교체 시 기존 번들을 먼저 백업하고, 교체 중 오류가 나면 복원을 시도합니다. **이전 버전 백업 → 백업 위치 열기**에서 확인할 수 있습니다. 자동 복구에 실패하면 다시 설치하기 전에 백업을 확인하세요. 매니저는 사용자 프리셋과 설정을 수정하지 않습니다. 다른 위치에 설치본이 있거나 번들에 알 수 없는 파일이 있으면 자동 설치를 중단합니다.
+Windows에서 같은 버전이지만 파일이 다르면 **공식 베타로 교체**가 표시됩니다. 기존 빌드를 유지하려면 그대로 두세요. 교체를 선택하면 추가 확인을 거칩니다. 업데이트와 교체 시 기존 번들을 먼저 백업하고, 교체 중 오류가 나면 복원을 시도합니다. **이전 버전 백업 → 백업 위치 열기**에서 확인할 수 있습니다. 자동 복구에 실패하면 다시 설치하기 전에 백업을 확인하세요. 매니저는 사용자 프리셋과 설정을 수정하지 않습니다. 다른 위치에 설치본이 있거나 번들에 알 수 없는 파일이 있으면 자동 설치를 중단합니다.
 
-**수동 설치**를 원하면 Windows에서 **수동 다운로드**, Mac에서 **베타 다운로드** 또는 **다시 받기**를 선택하세요. 저장 위치를 확인하고 **다운로드 시작**을 누르세요. **다운로드**에서 ZIP을 찾아 압축을 풀고 `README.txt`를 따라 설치한 뒤 **다시 스캔**을 누르세요. 직접 받으실 때는 공식 릴리스의 `SHA256SUMS.txt`와 비교해 주세요.
+**Mac 개발 빌드**에서는 곡을 저장하고 DAW와 flipper를 종료한 다음 **설치**, **업데이트**, **다시 설치** 중 표시된 버튼을 누르세요. 확인 창에서 버전과 출처, 대상 경로를 확인하고 동의하면 ZIP 크기와 SHA-256을 검증합니다. AU와 VST3는 사용자 라이브러리, 앱은 `~/Applications`에 설치한 뒤 다시 스캔합니다. 기존 번들은 `~/Library/Application Support/tripper/Flipper Backups`에 백업합니다. 교체에 실패하면 복원 결과를 확인하세요. 이 베타는 Apple 공증 전입니다. 보안 알림이 뜨면 출처를 확인하고 macOS 안내를 따르세요. Logic Pro를 다시 열고 악기 목록에서 **AU → tripper → flipper**를 확인하세요.
+
+**수동 설치**를 원하면 **수동 다운로드**를 선택하세요. 기존 Mac 공개판에서는 **베타 다운로드** 또는 **다시 받기**를 선택하세요. 저장 위치를 확인하고 **다운로드 시작**을 누르세요. **다운로드**에서 ZIP을 찾아 압축을 풀고 `README.txt`를 따라 설치한 뒤 **다시 스캔**을 누르세요. 직접 받으실 때는 공식 릴리스의 `SHA256SUMS.txt`와 비교해 주세요.
 
 [flipper 설치와 복원](https://arcadiatripper.com/ko/flipper/manual/#ch1) · [업데이터 사용법](https://arcadiatripper.com/ko/updater/#flipper)
 
@@ -69,7 +71,7 @@ Windows에서는 다운로드가 끝나면 프로젝트를 저장하고 DAW를 �
 
 ## 업데이트와 개인정보
 
-- flipper는 사용자가 설치나 다운로드를 선택할 때만 받습니다. 첫 정식판 알림은 선택 사항입니다. Windows 자동 설치는 검증한 베타에 한하며, 배포 정보가 바뀌면 설치를 중단합니다.
+- flipper는 사용자가 설치나 다운로드를 선택할 때만 받습니다. 첫 정식판 알림은 선택 사항입니다. 자동 설치는 검증한 베타에 한하며, 파일이 일치하지 않으면 설치를 중단합니다.
 - 앱은 설치된 플러그인의 이름과 형식, 버전을 기기에서 확인합니다. 목록을 외부로 보내지 않습니다. 공개 목록과 배포 정보를 갱신할 때는 각 정보 제공처에 연결됩니다. 기본 확인 주기는 하루 한 번이며 설정에서 수동으로 바꿀 수 있습니다.
 - 다른 제작자의 플러그인도 각 제작자의 설치 방법과 이용 조건을 확인해 주세요. 매니저를 사용하지 않아도 [flipper를 직접 받으실 수 있습니다](https://arcadiatripper.com/ko/flipper/#download).
 
@@ -112,9 +114,11 @@ If GitHub limits release checks, see **Settings → Updates** for the retry time
 3. **On Windows x64**, choose **Install** or **Update**. The manager checks the official release, ZIP and bundle contents. If Windows asks for administrator approval, review the app and its origin. Cancelling leaves the existing installation in place.
 4. The manager installs the entire bundle in the shared Windows VST3 folder and rescans it. Check the version under **My plugins**. If the plug-in is in use, close your DAW and any other hosts, then select **Retry**.
 
-If the same version has different files, **Switch to official beta** asks for confirmation. Leave it alone to keep your build. The manager backs up the existing bundle before replacement and attempts to restore it on failure. Choose **Previous version backup → Show backup** to find it. If recovery fails, check the backup before retrying. User presets and settings stay in place. An extra copy in another location or unexpected files in the bundle will stop automatic installation.
+On Windows, if the same version has different files, **Switch to official beta** asks for confirmation. Leave it alone to keep your build. The manager backs up the existing bundle before replacement and attempts to restore it on failure. Choose **Previous version backup → Show backup** to find it. If recovery fails, check the backup before retrying. User presets and settings stay in place. An extra copy in another location or unexpected files in the bundle will stop automatic installation.
 
-For **manual installation**, select **Manual download** on Windows or **Download beta** or **Download again** on Mac. Check the destination, then choose **Start download**. Locate the ZIP in **Downloads**, extract it, follow the enclosed `README.txt` and rescan. For direct downloads, compare the digest with `SHA256SUMS.txt` from the official release.
+**Mac development build** — Save your project and quit your DAW and flipper. Choose **Install**, **Update** or **Reinstall**. Review the version, source and paths before confirming. The manager verifies the ZIP size and SHA-256, backs up existing bundles under `~/Library/Application Support/tripper/Flipper Backups`, installs AU and VST3 in your user library and the app in `~/Applications`, then rescans. If replacement fails, check the recovery result. Apple has not notarized this beta. Verify the source and follow any macOS security prompts. Reopen Logic Pro and look for **AU → tripper → flipper** in the instrument list.
+
+For **manual installation**, select **Manual download**. On the earlier public Mac build, choose **Download beta** or **Download again**. Check the destination, then choose **Start download**. Locate the ZIP in **Downloads**, extract it, follow the enclosed `README.txt` and rescan. For direct downloads, compare the digest with `SHA256SUMS.txt` from the official release.
 
 To get third-party instruments and effects, select **Open source**, then **Details → Download**. Review the file and destination before choosing **Start download**. If a compatible download is unavailable, check the developer’s website.
 
@@ -130,6 +134,6 @@ For open-source products, **Download update** saves the file. Open it to finish 
 
 Expand **Earlier downloads** to see older entries. The most recent 20 entries are kept when you quit. **Clear history only** leaves your files in the download folder.
 
-You choose when to install or download flipper. Checks for the first stable release are optional. Automatic installation is limited to the reviewed Windows beta and stops if the release changes. Your installed plug-in list stays on your computer. Catalog and release checks contact their publishers once a day by default. You can switch these checks to manual in settings.
+You choose when to install or download flipper. Checks for the first stable release are optional. Automatic installation is limited to the reviewed beta and stops if the package does not match. Your installed plug-in list stays on your computer. Catalog and release checks contact their publishers once a day by default. You can switch these checks to manual in settings.
 
 [Direct download](https://arcadiatripper.com/en/flipper/#download) · [Installation and recovery](https://arcadiatripper.com/en/flipper/manual/#ch1) · [Manager guide](https://arcadiatripper.com/en/updater/#flipper)

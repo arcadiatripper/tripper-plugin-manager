@@ -2,7 +2,7 @@
 
 ## Scope
 
-The first reviewed package is [flipper 0.9.0 Beta for Windows x64](https://github.com/arcadiatripper/flipper-sampler/releases/tag/v0.9.0-beta). For the user-facing instructions see [Getting started](START.md). On macOS and for third-party products, downloads retain the existing manual workflow.
+The first reviewed package is [flipper 0.9.0 Beta for Windows x64](https://github.com/arcadiatripper/flipper-sampler/releases/tag/v0.9.0-beta). For the user-facing instructions see [Getting started](START.md). Third-party products retain the existing manual workflow. See [Mac development build](#mac-development-build) for flipper on Mac.
 
 ## From selection to rescan
 
@@ -29,3 +29,19 @@ Run from a standard user account on Windows x64 with WebView2 and the .NET 10 SD
 ## Reviewing a future package
 
 Review the official source and release assets, expected bundle layout, identity metadata and licensing first. Record the exact archive size and SHA-256, every allowed path, every file size and digest, and the supported platform. Keep the catalog and scanner in sync. Review version comparisons, eligibility, rollback and manual fallback in both languages. Extend the native product selection and the UI capability check together, then repeat the isolated installation and audio host checks. A new release or catalog entry alone cannot authorize a new package.
+
+## Mac development build
+
+The Mac host accepts only the bundled flipper 0.9.0 Beta recipe. The native confirmation shows the source, size, integrity check and user destinations. The download runs in a private temporary folder. The installer verifies the pinned bytes before listing the ZIP and reads regular bundle files through stdout. It never runs the archive's scripts. macOS quarantine applies to all three staged bundles.
+
+- AU goes to `~/Library/Audio/Plug-Ins/Components/flipper.component`.
+- VST3 goes to `~/Library/Audio/Plug-Ins/VST3/flipper.vst3`.
+- The standalone app goes to `~/Applications/flipper.app`.
+
+Each existing bundle is copied to `~/Library/Application Support/tripper/Flipper Backups/yyyyMMdd-HHmmss-XXXXXXXX/` before the first swap. Each replacement is atomic on its destination volume. A failed operation reverses completed swaps in reverse order. A power loss or forced termination between swaps can require manual recovery. Keep the timestamped backup until you have checked all formats.
+
+### Manual checks on an isolated Mac account
+
+- Capture Korean and English detail, confirmation, DAW warning, completion and backup states in light and dark appearance. Check keyboard navigation and cancellation in a small window.
+- With a project open, verify installation stops without closing the DAW. After quitting, confirm the destinations, rescan, Finder backup and normal security prompts.
+- Reopen Logic Pro, check AU → tripper → flipper, load the VST3 in a compatible host and launch the standalone app. Verify existing projects, kits, recordings and preferences.

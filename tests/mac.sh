@@ -13,5 +13,5 @@ elif [ "$#" -ne 0 ]; then
   echo "Usage: sh tests/mac.sh [--live|--published]" >&2
   exit 2
 fi
-swiftc -swift-version 5 -module-cache-path "${TMPDIR:-/tmp}/tripper-swift-modules" "$test_source" native/mac/Transfer.swift native/mac/Inventory.swift native/mac/Report.swift native/mac/ManagerUpdate.swift native/mac/ManagerInstall.swift -o "$binary"
+swiftc -swift-version 5 -module-cache-path "${TMPDIR:-/tmp}/tripper-swift-modules" "$test_source" native/mac/Transfer.swift native/mac/FlipperInstall.swift tests/Flipper.swift native/mac/Inventory.swift native/mac/Report.swift native/mac/ManagerUpdate.swift native/mac/ManagerInstall.swift -o "$binary"
 "$binary" "$@"
