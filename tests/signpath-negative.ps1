@@ -29,6 +29,18 @@ function Confirm-ReviewFailure([string]$Id,[string]$Expected,[hashtable]$Options
 }
 $Zero='0'*64
 "$Zero  $Name" | Set-Content -LiteralPath $Sum -Encoding ascii
+# A caller can change PowerShell location without changing the process CWD.
+# The existing local report must be detected before checking the bad checksum.
+$Reserved='reserved-'+[guid]::NewGuid().ToString('N')+'.json'
+'{}' | Set-Content -LiteralPath (Join-Path $Work $Reserved) -Encoding ascii
+$Reason=$null
+Push-Location -LiteralPath $Work
+try {
+    & "$PSScriptRoot/../tools/signpath/verify-windows.ps1" -UnsignedDirectory . -Report $Reserved
+} catch { $Reason=$_.Exception.Message }
+finally { Pop-Location }
+if ($Reason -ne 'Choose a new JSON report path.') {throw "Relative report path check failed ($Reason)"}
+Write-Host 'PASS refused an existing relative report after Set-Location'
 Confirm-ReviewFailure 'incorrect-checksum' 'Unsigned checksum mismatch' @{}
 @("$Hash  $Name","$Hash  $Name") | Set-Content -LiteralPath $Sum -Encoding ascii
 Confirm-ReviewFailure 'duplicate-checksum' 'Missing or duplicate EXE digest' @{}

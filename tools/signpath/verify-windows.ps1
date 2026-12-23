@@ -16,7 +16,8 @@ if (!$IsWindows) { throw 'Use Windows x64 for Authenticode verification.' }
 $Signed=$PSCmdlet.ParameterSetName -eq 'Signed'
 if ($Signed -and !$SourceCommit) { throw 'A signed review needs the exact approved source commit.' }
 $Root=(Resolve-Path -LiteralPath $UnsignedDirectory).Path
-$Report=[IO.Path]::GetFullPath($Report)
+# Set-Location can differ from the process working directory.
+$Report=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Report)
 if ((Test-Path -LiteralPath $Report) -or [IO.Path]::GetExtension($Report) -ne '.json') { throw 'Choose a new JSON report path.' }
 if ($Signed) { $SignedFile=(Resolve-Path -LiteralPath $SignedFile).Path }
 Set-Location (Resolve-Path -LiteralPath "$PSScriptRoot/../..")

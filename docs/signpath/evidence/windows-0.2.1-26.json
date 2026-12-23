@@ -1,14 +1,14 @@
 {
   "format": "tripper-windows-review-v1",
-  "review_utc": "2026-12-23T04:39:31.9062937Z",
+  "review_utc": "2026-12-23T04:50:17.3355538Z",
   "source_commit": "cd504c15289f3cb4db8b4a66e38a0605ea0a1472",
   "source_tree": "fa7d35fa27903ec6cb4d13a281879c8e84623640",
-  "review_checkout": "2b3df1e9e4992b9c656bb8c600d19300b49398a4",
+  "review_checkout": "e2a29a00779f2aa2eccee2e3f320de08c59300f2",
   "github_actions": null,
   "review_tools": {
     "Review.cs": "e1c719a8604bf1df769729e0eddb44b1c2f84b096c3111bbc81a31889e28eb37",
     "Review.csproj": "33016d4107e7d82931a09c7ac2def84c4802d6ac39b1c9a3730f62cbd8473486",
-    "verify-windows.ps1": "46927664433fd049768df87cabf2b681a52af4657679ee2f06684caa020cb039"
+    "verify-windows.ps1": "d3323ccd5755ad8a8a6750817d5758a95c96ada709ba21a6697dde999018c4c4"
   },
   "review_environment": {
     "dotnet": "10.0.401",

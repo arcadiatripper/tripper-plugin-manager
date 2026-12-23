@@ -41,7 +41,7 @@ $line | Set-Content release/review/SHA256SUMS.txt -Encoding ascii
 node tests/signpath.cjs build/review.json
 ```
 
-[검사 도구](../../tools/signpath/verify-windows.ps1)는 원본 EXE 해시·미서명 상태, 파일명·버전, [PE 구조와 내장물](../../tools/signpath/Review.cs), NuGet 캐시와 Microsoft DLL 서명을 검사합니다. 대상 EXE나 DLL을 실행하지 않습니다. 시험에서는 잘못된 체크섬, 중복 행, 다른 원본의 승인, 미서명 파일을 서명 완료로 지정한 경우를 모두 거부했습니다.
+[검사 도구](../../tools/signpath/verify-windows.ps1)는 원본 EXE 해시·미서명 상태, 파일명·버전, [PE 구조와 내장물](../../tools/signpath/Review.cs), NuGet 캐시와 Microsoft DLL 서명을 검사합니다. 대상 EXE나 DLL을 실행하지 않습니다. 시험에서는 잘못된 체크섬, 중복 행, 다른 원본의 승인, 미서명 파일을 서명 완료로 지정한 경우를 모두 거부했습니다. PowerShell에서 폴더를 이동한 뒤에도 해당 폴더의 기존 보고서 덮어쓰기를 거부하는지 확인했습니다.
 
 아래는 **과거 검토본 재확인** 예시입니다. 검토본 EXE와 `SHA256SUMS.txt`가 `release/review`에 있어야 합니다. 실제 새 빌드에서는 해당 빌드의 커밋과 실행 ID로 둘 다 바꿉니다. GitHub API에서 해당 아티팩트를 다시 받아 ZIP 전체 해시와 내부 파일을 비교합니다.
 

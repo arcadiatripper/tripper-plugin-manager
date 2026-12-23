@@ -12,7 +12,8 @@ Set-StrictMode -Version Latest
 $Repo='arcadiatripper/tripper-plugin-manager'
 $Api="repos/$Repo/actions"
 $Root=(Resolve-Path -LiteralPath $UnsignedDirectory).Path
-$Report=[IO.Path]::GetFullPath($Report)
+# Set-Location can differ from the process working directory.
+$Report=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Report)
 if ((Test-Path -LiteralPath $Report) -or [IO.Path]::GetExtension($Report) -ne '.json') {throw 'Choose a new JSON report name.'}
 Set-Location (Resolve-Path -LiteralPath "$PSScriptRoot/../..")
 function Read-ManagerApi([string]$Endpoint) {
