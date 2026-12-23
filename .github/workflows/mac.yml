@@ -8,7 +8,7 @@ on:
         default: ''
       intel:
         type: boolean
-        description: Run the Universal app on a standard Intel Mac instead of Apple Silicon
+        description: Also test the built Universal ZIP on Intel (or use Intel to check a published ZIP)
         default: false
   push:
     branches: ['release/*']
@@ -33,7 +33,8 @@ permissions:
 jobs:
   mac:
     if: github.event.repository.private == false && !inputs.package_sha256
-    runs-on: ${{ inputs.intel && 'macos-15-intel' || 'macos-15' }}
+    # Compile Icon Composer assets with the matching macOS 26 frameworks.
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -46,8 +47,6 @@ jobs:
           node tests/announcement.cjs
           sh tests/mac.sh
       - name: Build universal app and run WebKit checks
-        env:
-          TPM_ICON_DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
         run: |
           sh tools/build-mac.sh
           "tripper plugin manager.app/Contents/MacOS/Manager" --test
@@ -83,6 +82,34 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  intel:
+    if: github.event.repository.private == false && inputs.intel && !inputs.package_sha256
+    needs: mac
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: macOS-universal
+          path: release
+      - name: Run the same Universal package in WebKit on Intel
+        run: |
+          set -eu
+          test "$(uname -m)" = x86_64
+          sh tests/mac.sh
+          version=$(node -p 'require("./core.js").version')
+          base="tripper-plugin-manager-$version-macOS-universal"
+          shasum -a 256 "release/$base.zip"
+          ditto -x -k "release/$base.zip" build/intel
+          target="build/intel/$base/tripper plugin manager.app"
+          codesign --verify --deep --strict --verbose=2 "$target"
+          test -s "$target/Contents/Resources/Assets.car"
+          test -s "$target/Contents/PlugIns/TripperDock.docktileplugin/Contents/MacOS/TripperDock"
+          "$target/Contents/MacOS/Manager" --test
 
   published:
     if: github.event.repository.private == false && inputs.package_sha256 != ''
