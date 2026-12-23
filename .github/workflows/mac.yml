@@ -17,7 +17,7 @@ on:
       - 'tools/build-mac.sh'
       - 'native/mac/**'
       - 'docs/NOTICES.md'
-      - 'docs/START.md'
+      - 'docs/00-Mac-Start-KO.png'
       - 'tests/*.swift'
       - 'tests/*.cjs'
       - 'tests/mac.sh'
@@ -56,9 +56,10 @@ jobs:
           base="tripper-plugin-manager-$version-macOS-universal"
           mkdir -p "release/$base" build/extracted
           ditto "$app" "release/$base/$app"
-          cp docs/START.md docs/NOTICES.md "release/$base/"
+          cp docs/00-Mac-Start-KO.png docs/NOTICES.md "release/$base/"
           (cd release && /usr/bin/zip -X -q -r "$base.zip" "$base" -D)
           ditto -x -k "release/$base.zip" build/extracted
+          cmp docs/00-Mac-Start-KO.png "build/extracted/$base/00-Mac-Start-KO.png"
           target="build/extracted/$base/$app"
           codesign --verify --deep --strict --verbose=2 "$target"
           lipo "$target/Contents/MacOS/Manager" -verify_arch arm64 x86_64

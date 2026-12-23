@@ -37,6 +37,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 <key>NSDownloadsFolderUsageDescription</key><string>선택한 플러그인의 설치 파일을 다운로드 폴더에 저장합니다.</string>
 </dict></plist>
 PLIST
+sh tools/mac-icon.sh "$work" "$app"
+sh tools/mac-dock.sh "$app"
 plutil -lint "$app/Contents/Info.plist"
 if [ -n "${TPM_SIGN_IDENTITY:-}" ]; then
    codesign --force --sign "$TPM_SIGN_IDENTITY" --timestamp --options runtime "$app"

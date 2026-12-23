@@ -51,3 +51,26 @@ iconutil -c icns -o "$trial/Tripper.icns" "$art/Tripper.iconset"
 ```
 
 이 과정은 `native/mac/Tripper.icns`를 변경하지 않습니다. Mac 앱을 시험할 때는 별도 작업 복사본의 해당 경로에 새 ICNS를 넣고 빌드한 후 Finder와 Dock에서 밝고 어두운 배경을 모두 확인하세요.
+
+## Mac 전용 Sky Bloom
+
+Mac에서는 Xcode 26의 Icon Composer 문서 `native/mac/Tripper.icon`을 사용합니다. 하늘과 구름의 반사광은 기존 Sky Bloom 렌더러에서 가져옵니다. 시스템이 바깥 모양을 자르므로 레이어는 캔버스 폭의 100.5%까지 채웁니다. 투명 ICNS는 1024px 기준 824px 안에 유리를 그리고 그림자를 별도로 굽지 않습니다.
+
+```sh
+npm ci --prefix tools/icon --ignore-scripts
+node tools/icon/mac.cjs --write
+node tools/icon/mac.cjs
+npm test --prefix tools/icon
+TPM_SIGN_IDENTITY='' sh tools/build-mac.sh
+```
+
+기존 export 명령은 비교용 ICNS도 만듭니다. Mac 앱 소스의 전용 ICNS와 Sky.png는 mac.cjs로만 갱신하세요. 빌드에는 Xcode 26 이상이 필요합니다. 시스템 기본 아이콘은 밝은 하늘색과 어두운 하늘색을 사용하며 뒤의 바탕화면이 투과되지 않습니다. macOS 26 이상에서는 실행 중 NSDockTile.contentView가 투명 ICNS를 직접 그립니다. Finder에서는 기본 아이콘을 사용합니다. Dock에 고정한 앱이 종료되면 TripperDock.docktileplugin이 담고 있는 동일한 ICNS를 그립니다. 실행 파일에 `--test --dock-preview`를 지정하면 기본 검사 후 15초 동안 Dock 표시를 확인할 수 있습니다.
+
+Finder 사용자 지정 아이콘은 시험용 복사본에만 적용하세요. 사용자 지정 데이터가 있는 앱은 codesign --verify --deep --strict 검사에 실패합니다. 배포 ZIP에는 빌드 스크립트로 만든 원본 앱만 사용하세요.
+
+### Dock 고정 상태 검증
+
+1. 빌드 후 `codesign --verify --deep --strict --verbose=2 "tripper plugin manager.app"`으로 앱과 내장 플러그인을 확인합니다.
+2. 검토 앱을 실행하고 Dock의 옵션에서 ‘Dock에 유지’를 선택한 다음 앱을 완전히 종료합니다.
+3. 실행 표시 점이 사라지고 매니저 프로세스가 종료된 상태에서 서로 다른 색의 창을 Dock 뒤에 놓아 중앙이 배경을 투과하는지 확인합니다. Finder 아이콘과 Dock의 실행 중 아이콘만으로는 종료 상태의 플러그인을 검증할 수 없습니다.
+4. 재실행과 종료 후에도 표시가 유지되는지 확인하고 시험을 위해 고정한 항목만 해제합니다. 검토용 임시 서명 검사는 Developer ID 서명이나 공증을 확인하지 않습니다.

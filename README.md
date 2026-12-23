@@ -34,7 +34,7 @@ The second command also accepts a directory containing both official flipper ZIP
 
 ### Mac
 
-Use the Xcode command line tools from a Mac with the macOS SDK.
+Use Xcode 26 or later on a Mac to compile the Icon Composer asset and Universal executable.
 
 ```sh
 sh tests/mac.sh

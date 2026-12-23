@@ -64,6 +64,16 @@ jobs:
           name: manager-windows
           path: release/
           if-no-files-found: error
+      - name: Prepare separate Korean manual download with PNG
+        shell: pwsh
+        run: |
+          $zip = Get-Item release/*-Windows-x64.zip
+          python tools/windows-guide.py $zip.FullName build/manual
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manager-windows-manual-ko
+          path: build/manual/
+          if-no-files-found: error
       - name: Verify and open the published manager ZIP in test mode
         if: inputs.package_sha256 != ''
         env:

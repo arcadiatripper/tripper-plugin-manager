@@ -26,6 +26,7 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
     }
     func tr(_ a:String,_ b:String)->String{korean ? a:b}
     func applicationDidFinishLaunching(_ notification:Notification){
+        if #available(macOS 26, *) { GlassDockTile.install(on: NSApp.dockTile) }
         let config=WKWebViewConfiguration()
         if test{config.websiteDataStore = .nonPersistent()}
         config.userContentController.add(self,name:"plugins")
@@ -50,7 +51,7 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
         if !test{NSApp.activate(ignoringOtherApps:true)}
         web.loadFileURL(home,allowingReadAccessTo:home.deletingLastPathComponent())
         if test{
-            DispatchQueue.main.asyncAfter(deadline:.now()+(live ? 60:20)){print("UI TIMEOUT");exit(2)}
+            DispatchQueue.main.asyncAfter(deadline:.now()+(live || args.contains("--dock-preview") ? 60:20)){print("UI TIMEOUT");exit(2)}
         }
     }
     private func configureMenus(){
@@ -180,6 +181,10 @@ final class Manager: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNaviga
             switch result{
             case .success(let value):
                 print(value as? String ?? "no result")
+                if args.contains("--dock-preview") {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 15) { exit(0) }
+                    return
+                }
                 guard args.contains("--snapshot") else{exit(0)}
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.35){
                     self.web.takeSnapshot(with:nil){ image, _ in

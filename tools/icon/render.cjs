@@ -99,7 +99,7 @@ function geometry(style, size) {
   return grid
 }
 
-function render(key, size) {
+function render(key, size, macWidth = 0) {
   const style = styles[key]
   if (!Object.hasOwn(styles, key) || !Number.isInteger(size) || size < 16 || size > 4096) throw Error('Unsupported artwork request')
   const transparent = key === 'sky-bloom',
@@ -351,8 +351,9 @@ function render(key, size) {
   }
 
   function sample(px, py) {
-    const x = px * inv - 0.5,
-      y = py * inv - 0.5,
+    const scale = macWidth ? (2 * half) / macWidth : 1,
+      x = (px * inv - 0.5) * scale,
+      y = (py * inv - 0.5) * scale,
       ax = abs(x),
       ay = abs(y)
     // Rounded optical blank. The local outward normal follows the curved corners.
@@ -363,7 +364,7 @@ function render(key, size) {
     const rho = sqrt(dx * dx + dy * dy)
     const depth = corner - rho - min(0, max(qx, qy))
     if (depth < 0) {
-      if (depth < -0.035) return 0
+      if (macWidth || depth < -0.035) return 0
       R = 13
       G = 72
       B = 116
@@ -384,6 +385,7 @@ function render(key, size) {
       if (ax > 0.25 || ay > 0.31) bloomHighlight(x, y)
       transmitSky(x, y, edge, depth, sun, whiteCloud)
       if (edgeGain && edge < 2.42) softRefraction(x, y, nx, ny, depth, sun)
+      if (macWidth && edge < 0.52) return 1
       return alpha
     }
     const col = round((px - cx) / pitch),
