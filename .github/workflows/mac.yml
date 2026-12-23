@@ -15,6 +15,8 @@ on:
     paths:
       - '.github/workflows/mac.yml'
       - 'tools/build-mac.sh'
+      - 'tools/mac-icon.sh'
+      - 'tools/mac-dock.sh'
       - 'native/mac/**'
       - 'docs/NOTICES.md'
       - 'docs/00-Mac-Start-KO.png'
@@ -44,6 +46,8 @@ jobs:
           node tests/announcement.cjs
           sh tests/mac.sh
       - name: Build universal app and run WebKit checks
+        env:
+          TPM_ICON_DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
         run: |
           sh tools/build-mac.sh
           "tripper plugin manager.app/Contents/MacOS/Manager" --test
@@ -61,6 +65,13 @@ jobs:
           ditto -x -k "release/$base.zip" build/extracted
           cmp docs/00-Mac-Start-KO.png "build/extracted/$base/00-Mac-Start-KO.png"
           target="build/extracted/$base/$app"
+          test -s "$target/Contents/Resources/Assets.car"
+          test "$(plutil -extract CFBundleIconName raw "$target/Contents/Info.plist")" = Tripper
+          test "$(plutil -extract NSDockTilePlugIn raw "$target/Contents/Info.plist")" = TripperDock.docktileplugin
+          dock="$target/Contents/PlugIns/TripperDock.docktileplugin"
+          cmp native/mac/Tripper.icns "$dock/Contents/Resources/Tripper.icns"
+          lipo "$dock/Contents/MacOS/TripperDock" -verify_arch arm64 x86_64
+          codesign --verify --strict "$dock"
           codesign --verify --deep --strict --verbose=2 "$target"
           lipo "$target/Contents/MacOS/Manager" -verify_arch arm64 x86_64
           "$target/Contents/MacOS/Manager" --test
