@@ -56,7 +56,9 @@ namespace Tripper {
             Path.Combine(Programs,"VstPlugins"), Path.Combine(Programs,"Steinberg","VstPlugins"),
             Path.Combine(Common,"VST2")
         };
-        internal void Scan(IEnumerable<string> roots, IEnumerable<string> custom) {
+        private string excluded;
+        internal void Scan(IEnumerable<string> roots, IEnumerable<string> custom, string backupFolder=null) {
+            excluded=backupFolder==null?null:NativePath.Extended(backupFolder);
             var required = new HashSet<string>(custom, StringComparer.OrdinalIgnoreCase);
             foreach(string root in roots) {
                 if(limited) break;
@@ -82,6 +84,12 @@ namespace Tripper {
         }
         private void Walk(string path, string location, int depth) {
             try {
+                // Custom roots may include Common Files. Only the published bundle counts.
+                if(excluded!=null && (path.Equals(excluded,StringComparison.OrdinalIgnoreCase) ||
+                    path.StartsWith(excluded+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))return;
+                string name=Path.GetFileName(path);
+                if(name.StartsWith(".tripper-",StringComparison.OrdinalIgnoreCase) &&
+                    Guid.TryParseExact(name.Substring(9),"N",out _))return;
                 if(Skip(path)) {if(depth==0)Warn(path);return;}
                 foreach(string entry in Directory.EnumerateFileSystemEntries(path)) {
                     if(limited)return;

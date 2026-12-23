@@ -9,6 +9,14 @@ function parse(json,backup={}){try{return JSON.parse(json)||backup}catch{return 
 const defaultPrefs=()=>({language:stored('language')==='en'?'en':'ko',flat:stored('flat')==='true',
   theme:'light',compact:false,scanOnReturn:true,watchGrain:false,style:stored('wordmark-v2')||'C',frequency:'daily',expanded:true,
   stars:[],ignored:{},links:{},history:[],sort:'featured',format:'all',platform:'all'})
+const savedDownloads=20
+function validHistoryItem(x){
+  return typeof x?.name==='string'&&x.name.length>0&&typeof x.file==='string'&&x.file.length>0&&
+    typeof x.hash==='string'&&/^[a-f0-9]{64}$/i.test(x.hash)&&Number.isSafeInteger(x.bytes)&&x.bytes>0&&
+    Number.isFinite(x.date)&&x.date>=0&&x.date<=8640000000000000&&
+    ['folder','version','product'].every(k=>x[k]==null||typeof x[k]==='string')&&
+    (x.formats==null||Array.isArray(x.formats)&&x.formats.every(v=>typeof v==='string'))
+}
 function readPrefs(s){
   const o=parse(s),p=defaultPrefs()
   for(const [k,choices] of Object.entries({language:['en','ko'],style:['A','B','C','D','E','F'],theme:['light','dark','system'],
@@ -21,12 +29,12 @@ function readPrefs(s){
   if(Array.isArray(o.stars))p.stars=TPM.unique(o.stars.filter(x=>typeof x==='string').slice(0,4000))
   for(const k of ['links','ignored'])if(o[k]&&typeof o[k]==='object')
     p[k]=Object.fromEntries(Object.entries(o[k]).filter(([key,v])=>typeof v==='string'&&key.length<2500&&v.length<300))
-  if(Array.isArray(o.history))p.history=o.history.filter(x=>typeof x?.name==='string'&&typeof x?.file==='string'&&typeof x?.hash==='string'&&Number.isFinite(x.date)).slice(0,20)
+  if(Array.isArray(o.history))p.history=o.history.filter(validHistoryItem).slice(0,savedDownloads)
   return p
 }
 let prefs=readPrefs(stored('tpm.v2')),tab='all',page=0,platform=prefs.platform,format=prefs.format
 let env={os:'',arch:'',system:'',folders:[],standard:[],download:'',changed:false,test:false}
-let installed=null,warnings=[],scanning=false,scanned=0,products=[],groups={},groupsByID=new Map(),currentResults=[]
+let installed=null,warnings=[],scanning=false,scanError=false,scanned=0,products=[],groups={},groupsByID=new Map(),currentResults=[]
 let feeds={...bundled},checks={},checking=false,lastCheck=0
 let manager={busy:false,available:false,applying:false}
 let activePanel='',backTo=null,focusAfter=null,scope='all'
@@ -122,7 +130,8 @@ function options(node,entries,value,caption){
   label(node,caption)
 }
 function save(){
-  const s=JSON.stringify(prefs)
+  // A batch can exceed the on-disk history limit. Keep its actions until quit.
+  const s=JSON.stringify({...prefs,history:prefs.history.slice(0,savedDownloads)})
   if(new TextEncoder().encode(s).length>520000){notify(t('저장 한도에 도달했습니다. 즐겨찾기나 연결을 줄여 주세요.','Storage limit reached. Remove a few favorites or matches.'));return}
   if(host)send('save',{prefs:s})
   else if(!store('tpm.v2',s))notify(t('브라우저에서 설정을 저장하지 못했습니다.','Could not save preferences.'))
@@ -152,20 +161,27 @@ function applyPrefs(){
     label($(key),text)
     if(paths[key]&&!$(key).firstChild)$(key).append(icon(key))
   }
+  $('activity').replaceChildren(icon('activity'),el('span','button-caption',t('다운로드','Downloads')))
+  $('sort').replaceChildren(icon('sort'),el('span','button-caption',host&&!['updates','tripper'].includes(tab)?t('필터 · 정렬','Filter & sort'):t('정렬','Sort')))
   $('about').textContent='tripper  /  '+TPM.version
   $('report').replaceChildren(icon('report'),t('버그 제보','Report a bug'))
   $('navigation').setAttribute('aria-label',t('라이브러리 탐색','Library navigation'))
 }
 function rebuild(){
   products=TPM.catalogWithLocal(feeds.oas,feeds,installed||[],prefs.links,env)
+  // Only a verified, older Windows installation is eligible for a beta update.
+  // Other platforms keep the existing opt-in beta policy.
+  for(const p of products)if(p.state==='beta'&&installRecipe(p)?.status==='update')p.state='update'
   groupsByID=new Map(products.map(p=>[p.id,p]))
   regroup()
 }
 function starKeys(p){
   return [p.id,...p.installs.filter(i=>i.matchedPackage).map(TPM.keyOf).filter(k=>!groupsByID.has(k))]
 }
-const starred=p=>starKeys(p).some(k=>prefs.stars.includes(k))
+let favorites=new Set()
+const starred=p=>starKeys(p).some(k=>favorites.has(k))
 function regroup(){
+  favorites=new Set(prefs.stars)
   const all=products.filter(p=>!p.local),mine=products.filter(p=>p.installs.length),discover=all.filter(p=>!isGrain(p)||p.registered)
   groups={all,mine,discover,stars:products.filter(starred),tripper:all.filter(isGrain),
     updates:mine.filter(p=>p.state==='update'&&!isIgnored(p)),ignored:mine.filter(isIgnored)}
@@ -176,20 +192,35 @@ function menu(open){
   $('menu').setAttribute('aria-expanded',String(open));$('shade').hidden=!open
   if(open)$('nav-'+tab)?.focus({preventScroll:true})
 }
-function go(id){
+// Scans and feed refreshes can rebuild the invoking button while a dialog is open.
+function rememberFocus(node=document.activeElement){
+  if(!node||node===document.body)return null
+  const key=node.closest('.row')?.querySelector('.star')?.dataset.plugin
+  const favorite=node.classList.contains('star')
+  return ()=>{
+    let target=node.isConnected?node:node.id?$(node.id):null
+    if(!target&&key){
+      const star=Array.from($('rows').querySelectorAll('.star')).find(b=>b.dataset.plugin===key)
+      target=(favorite?star:star?.closest('.row').querySelector('.open-row'))||$('q')
+    }
+    if(target&&target!==document.activeElement&&!target.disabled)target.focus({preventScroll:true})
+  }
+}
+function go(id,query=''){
   tab=id;scope='all'
   if(categories.includes(id)||id==='discover')prefs.expanded=true
-  platform=['mine','updates','tripper'].includes(id)?'all':prefs.platform
-  format=id==='tripper'?'all':prefs.format
-  $('q').value='';menu(false);hideSort();reset(true)
+  platform=query||['mine','updates','tripper'].includes(id)?'all':prefs.platform
+  format=query||id==='tripper'?'all':prefs.format
+  $('q').value=query;menu(false);hideSort();reset(true)
 }
 function reset(all=false){
   page=0
   if(all)render();else renderRows()
-  window.scrollTo(0,0)
+  $('main').scrollTop=0
 }
 function sidebar(){
   const side=$('side'),y=side.scrollTop
+  const focus=side.contains(document.activeElement)?rememberFocus():null
   function nav(id,parent){
     const line=el('div','nav-row'+(tab===id?' chosen':''))
     const b=button('',()=>{go(id);if(!matchMedia('(max-width: 800px)').matches)$(b.id).focus({preventScroll:true})},'nav-link')
@@ -224,9 +255,11 @@ function sidebar(){
   const check=iconButton('updates',t('업데이트 확인','Check for updates'),()=>checkNow())
   check.id='refresh';check.disabled=checking;check.hidden=!host
   $('origin').replaceChildren(status,check)
+  focus?.()
 }
 function statusOf(p){
   if(p.legacy)return t('이전 제품','Legacy')
+  if(isGrain(p)&&installRecipe(p)?.status==='replace')return t('다른 빌드','Different build')
   if(p.candidate&&p.candidate!==TPM.ids.grain)return t('연결 후보','Match found')
   if(isIgnored(p))return t('건너뜀','Skipped')
   const labels={beta:'Beta '+versionText(p.version),update:'→ '+versionText(p.version),current:t('버전 일치','Up to date'),ahead:t('상위 버전','Newer'),unknown:t('확인 필요','Check version'),
@@ -245,6 +278,22 @@ function starButton(p){
   },'icon-button star')
   b.dataset.plugin=p.id;b.setAttribute('aria-pressed',String(on))
   return b
+}
+function productAction(action,p){
+  const saved=downloadedFor(p)
+  action.classList.toggle('saved',!!saved)
+  action.textContent=saved?(!canScanDownload(saved)||downloadKind(saved.file)==='exe'?t('받은 파일','Downloaded'):t('설치 계속','Continue')):
+    installRecipe(p)?.status==='install'?t('설치 옵션','Install options'):
+    tab==='updates'?t('검토','Review'):t('자세히','Details')
+}
+function refreshDownloadActions(){
+  // A background download must not reset keyboard focus or scroll the list.
+  if(env.os!=='win')return
+  for(const action of $('rows').querySelectorAll('.action[data-product]')){
+    const p=groupsByID.get(action.dataset.product)
+    if(p)productAction(action,p)
+  }
+  if(tab==='updates')buildHint()
 }
 function productRow(p){
   const row=el('div','row'),open=button('',()=>detail(p.id),'open-row')
@@ -265,7 +314,9 @@ function productRow(p){
   version.title=status
   const kind=p.local?t('로컬','Local'):typeName(p.type)
   const aside=el('span','platform',platformLine);aside.title=platformLine
-  const action=el('span','action',tab==='updates'?t('검토','Review'):t('자세히','Details'))
+  const action=el('span','action')
+  action.dataset.product=p.id
+  productAction(action,p)
   open.append(art(p),info,el('span','kind',kind),aside,version,action)
   row.append(open,starButton(p))
   return row
@@ -274,6 +325,7 @@ function buildHint(){
   const n=$('hint');n.replaceChildren()
   if(tab==='mine'||tab==='updates'){
     if(host&&installed){
+      if(scanError)n.append(el('span','warning-text',t('최근 스캔 실패 · 이전 결과 표시 중','Scan failed · Showing previous results')))
       const text=tab==='mine'?
         t('설치 파일 '+installed.length+'개 · 버전 비교 가능 '+groups.mine.filter(known).length+'개 제품',
           installed.length+' files · '+groups.mine.filter(known).length+' products with release data'):
@@ -284,26 +336,51 @@ function buildHint(){
       if(tab==='mine'){
         const suggested=groups.mine.filter(p=>p.candidate&&p.candidate!==TPM.ids.grain&&!p.legacy)
         if(suggested.length&&scope!=='candidates')n.append(button(t('연결 후보 ','Matches ')+suggested.length,()=>{clearFilters();scope='candidates';reset(true)},'link'))
-        n.append(button(t('폴더 관리','Folders'),()=>settings('paths'),'link'),button(t('CSV 저장','Export CSV'),exportCSV,'link'))
+        if(groups.mine.length)n.append(button(t('폴더 관리','Folders'),showScanFolders,'link'),button(t('CSV 저장','Export CSV'),exportCSV,'link'))
       }else{
         if(groups.ignored.length)n.append(button(t('건너뜀 ','Skipped ')+groups.ignored.length,()=>settings('updates'),'link'))
-        if(currentResults.length)n.append(button(currentResults.length===groups.updates.length?t('한꺼번에 받기','Review all'):t('검색 결과 받기','Review results'),reviewUpdates,'action primary'))
+        const automatic=currentResults.filter(p=>installRecipe(p)?.status==='update')
+        for(const p of automatic)n.append(button(p.name+t(' 업데이트',' update'),()=>detail(p.id),'action primary'))
+        const manual=currentResults.filter(p=>!automatic.includes(p))
+        const saved=manual.map(p=>downloadedFor(p))
+        if(saved.length&&saved.every(Boolean))n.append(button(t('받은 파일 보기','View downloads'),()=>activity(false,saved[0]),'action primary'))
+        else if(manual.length)n.append(button(currentResults.length===groups.updates.length?t('한꺼번에 받기','Review all'):t('검색 결과 받기','Review results'),reviewUpdates,automatic.length?'action':'action primary'))
       }
     }
   }
   if(scope!=='all')n.append(el('span','tag',scopeOptions()[scope]))
-  if(scope!=='all'||platform!=='all'||$('q').value||format!=='all')
-    n.append(button(t('필터 초기화','Clear filters'),clearFilters,'link'))
+  if(currentResults.length&&(scope!=='all'||platform!=='all'||format!=='all'))
+    n.append(button(t('필터 초기화','Clear filters'),clearSelections,'link'))
   n.hidden=n.childElementCount===0
 }
-function clearFilters(){
-  format='all';platform='all';scope='all';$('q').value='';reset(true)
+function clearSelections(){
+  format='all';platform='all';scope='all';reset(true)
 }
-function emptyView(){
+function clearFilters(){
+  $('q').value='';clearSelections()
+}
+function emptyView(words){
   const box=el('div','empty')
-  let title=t('일치하는 플러그인이 없습니다.','No matching plugins.'),sub='',call=button(t('검색 초기화','Clear filters'),clearFilters)
+  const query=$('q').value
+  const matches=p=>words.every(word=>p.key.includes(word))
+  const filters=scope!=='all'||format!=='all'||platform!=='all'
+  let title=t('일치하는 플러그인이 없습니다.','No matching plugins.'),sub=''
+  let call=button(words.length?t('검색 초기화','Clear search'):t('필터 초기화','Clear filters'),clearFilters)
   let key='search'
-  if(!groups[tab].length&&['mine','updates','stars'].includes(tab)){
+  if(filters&&groups[tab].some(matches)){
+    sub=t('선택한 필터에 맞는 항목이 없습니다.','Nothing matches the selected filters.')
+    call=button(t('필터 초기화','Clear filters'),clearSelections)
+  }else if(words.length){
+    const all=groups.all.filter(matches),mine=all.length?[]:groups.mine.filter(matches)
+    if(all.length||mine.length){
+      const next=all.length?'all':'mine'
+      const text=all.length?t('전체에서 검색','Search all plugins'):t('내 플러그인에서 검색','Search my plugins')
+      sub=t('다른 목록에 검색 결과가 있습니다.','There are matches in another list.')
+      call=button(text+'  ·  '+(all.length||mine.length),()=>{go(next,query);$('q').focus({preventScroll:true})},'action primary')
+    }else{
+      sub=t('이름의 일부나 제작자 이름을 입력해 보세요.','Try part of the name or search by developer.')
+    }
+  }else if(!groups[tab].length&&['mine','updates','stars'].includes(tab)){
     key=tab;call=null
     if(tab==='stars'){
       title=t('아직 즐겨찾기가 없습니다.','No favorites yet.')
@@ -312,11 +389,15 @@ function emptyView(){
     }else if(!host){
       title=t('앱에서 설치 정보를 확인해 주세요.','View installations in the desktop app.')
       sub=t('브라우저 미리보기에서는 이 기기의 파일을 읽지 않습니다.','The browser preview does not read your files.')
+    }else if(scanError&&!scanning){
+      title=t('스캔을 완료하지 못했습니다.','Could not finish scanning.')
+      sub=t('검색 폴더를 확인한 뒤 다시 스캔하세요.','Check your scan folders and try again.')
+      call=button(t('검색 폴더 확인','Check scan folders'),showScanFolders)
     }else if(!installed||scanning)title=t('설치 폴더를 확인하고 있습니다.','Checking plugin folders…')
     else if(tab==='mine'){
       title=t('설치된 플러그인을 찾지 못했습니다.','No plugins found.')
       sub=t('다른 폴더에 설치했다면 검색 위치를 추가해 주세요.','Add a folder if your plugins are stored elsewhere.')
-      call=button(t('폴더 관리','Manage folders'),()=>settings('paths'))
+      call=button(t('폴더 관리','Manage folders'),showScanFolders)
     }else if(!groups.mine.some(known)){
       title=t('비교할 수 있는 제품이 없습니다.','No releases to compare yet.')
       sub=t('내 플러그인에서 설치본을 공개 목록과 연결할 수 있습니다.','Match an installation with the catalog in My plugins.')
@@ -333,6 +414,7 @@ function emptyView(){
   return box
 }
 function renderRows(){
+  const focus=$('rows').contains(document.activeElement)?rememberFocus():null
   const words=TPM.searchWords($('q').value)
   const mine=tab==='mine'||tab==='updates'
   const entries=groups[tab].filter(p=>{
@@ -353,11 +435,12 @@ function renderRows(){
   $('rows').setAttribute('aria-label',typeName(tab))
   page=Math.min(page,Math.max(0,Math.ceil(entries.length/pageSize)-1))
   $('rows').replaceChildren(...entries.slice(page*pageSize,(page+1)*pageSize).map(productRow))
-  if(!entries.length)$('rows').append(emptyView())
+  if(!entries.length)$('rows').append(emptyView(words))
   $('page').textContent=(page+1)+' / '+Math.ceil(entries.length/pageSize)
   $('page').parentElement.hidden=entries.length<=pageSize
   $('prev').disabled=!page;$('next').disabled=(page+1)*pageSize>=entries.length
   buildHint()
+  focus?.()
 }
 function render(){
   applyPrefs();sidebar()
@@ -389,7 +472,11 @@ function toggleSort(){
   if(host&&!['updates','tripper'].includes(tab)){
     m.append(el('small','',t('표시할 항목','Show')))
     for(const [key,title] of Object.entries(scopeOptions())){
-      const b=button(title,()=>{scope=key;hideSort();reset(true);$('sort').focus()},'menu-item')
+      const b=button(title,()=>{
+        scope=key
+        if(scope==='downloadable'&&platform!=='all')platform=env.os
+        hideSort();reset(true);$('sort').focus()
+      },'menu-item')
       if(scope===key){b.append(icon('check'));b.setAttribute('aria-current','true')}
       m.append(b)
     }

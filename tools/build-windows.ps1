@@ -1,8 +1,10 @@
 # Windows 10/11 x64, PowerShell and a .NET SDK. Creates an app folder without installing anything.
 [CmdletBinding()]
-param([switch]$Test,[switch]$UpdateTest)
+param([switch]$Test,[switch]$UpdateTest,[switch]$IconTest,[string]$PluginArchive,[switch]$PluginLiveTest,[switch]$BuildConsentTest,[switch]$DownloadLiveTest)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ($PluginLiveTest -and !$PluginArchive) { throw 'Use -PluginLiveTest with -PluginArchive.' }
+if ($PluginArchive) { $PluginArchive=(Resolve-Path -LiteralPath $PluginArchive).Path }
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
@@ -123,7 +125,85 @@ if ($UpdateTest) {
     Write-Host 'PASS Windows signed update, app exit, replacement, restart, internet mark and cleanup.'
     }
 }
-if ($Test) {
+if ($PluginArchive) {
+    # Rehearse with the genuine release in private VST3 roots. Only a separate
+    # test binary can inject fault points or substitute a non-elevated helper.
+    $Archive=(Resolve-Path -LiteralPath $PluginArchive).Path
+    if ((Get-FileHash -LiteralPath $Archive).Hash -ne '160ec2658cf620200409d6f6b06bedf8c6cfffb9e73739508f702af796cf82d6') {
+        throw 'Expected the official flipper 0.9.0 Beta Windows archive.'
+    }
+    $Lab=(New-Item -ItemType Directory -Force -Path "$Build/plugin-tests").FullName
+    Copy-Item -LiteralPath 'native/windows/tripper plugin manager.exe.config' -Destination "$Lab/PluginChecks.exe.config"
+    foreach ($Variant in 'OLD','NEWER') {
+        & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 "/define:$Variant" /target:library /platform:x64 "/out:$Lab/$Variant.dll" @AssemblyRefs tests/PluginStub.cs
+        if ($LASTEXITCODE -ne 0) { throw 'Plugin version fixture compilation failed.' }
+    }
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:PLUGIN_INSTALL_TEST /target:exe /platform:x64 /main:PluginChecks "/out:$Lab/PluginChecks.exe" /win32manifest:native/windows/app.manifest @AssemblyRefs @Code tests/PluginInstallChecks.cs
+    if ($LASTEXITCODE -ne 0) { throw 'Plugin test compilation failed.' }
+    & "$Lab/PluginChecks.exe" $Archive
+    if ($LASTEXITCODE -ne 0) { throw 'Plugin installation tests failed.' }
+    if ($PluginLiveTest) {
+        $TrialPath=Join-Path $Lab ('live-'+[guid]::NewGuid().ToString('N').Substring(0,12))
+        if (Test-Path -LiteralPath $TrialPath) { throw 'Unexpected test folder.' }
+        Copy-Item -LiteralPath $Output -Destination $TrialPath -Recurse
+        Copy-Item -LiteralPath "$Lab/OLD.dll" -Destination $TrialPath
+        $TrialExe=Join-Path $TrialPath 'tripper plugin manager.exe'
+        & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:PLUGIN_DESKTOP_TEST /target:winexe /platform:x64 "/out:$TrialExe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest @AssemblyRefs @Code tests/PluginDesktop.cs
+        if ($LASTEXITCODE -ne 0) { throw 'WebView2 trial build failed.' }
+        "Testing Windows plugin installation in $TrialPath"
+        foreach ($Case in 'install','update','replace') {
+            if ($Case -eq 'update') { Set-Content -LiteralPath "$TrialPath/earlier.txt" -Value '0.8.1 version fixture' }
+            if ($Case -eq 'replace') { Set-Content -LiteralPath "$TrialPath/different.txt" -Value 'same module, incomplete resources' }
+            $TrialApp=Start-Process -FilePath $TrialExe -WorkingDirectory $TrialPath -ArgumentList '--test --live' -WindowStyle Hidden -PassThru
+            if (!$TrialApp.WaitForExit(200000)) { throw 'Plugin desktop test timed out.' }
+            $TrialApp.Refresh()
+            $Log=Join-Path $TrialPath "$Case-steps.log"
+            if (Test-Path -LiteralPath $Log) { Get-Content -LiteralPath $Log }
+            if ($TrialApp.ExitCode -ne 0) { throw "Plugin desktop test failed ($Case, $($TrialApp.ExitCode))." }
+        }
+    }
+}
+if ($DownloadLiveTest) {
+    # Only the test assembly replaces the Windows launch with a recording stub.
+    $Lab=(New-Item -ItemType Directory -Force -Path "$Build/download-tests").FullName
+    $TrialPath=Join-Path $Lab ('live-'+[guid]::NewGuid().ToString('N').Substring(0,12))
+    if (Test-Path -LiteralPath $TrialPath) { throw 'Unexpected download test folder.' }
+    Copy-Item -LiteralPath $Output -Destination $TrialPath -Recurse
+    $TrialExe=Join-Path $TrialPath 'tripper plugin manager.exe'
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:DOWNLOAD_DESKTOP_TEST /target:winexe /platform:x64 "/out:$TrialExe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest @AssemblyRefs @Code tests/DownloadDesktop.cs
+    if ($LASTEXITCODE -ne 0) { throw 'Download UI test build failed.' }
+    "Testing download actions in $TrialPath"
+    $TrialApp=Start-Process -FilePath $TrialExe -WorkingDirectory $TrialPath -ArgumentList '--test --live' -WindowStyle Hidden -PassThru
+    if (!$TrialApp.WaitForExit(420000)) { throw 'Download UI test timed out.' }
+    $TrialApp.Refresh()
+    $Log=Join-Path $TrialPath 'downloads.log'
+    if (Test-Path -LiteralPath $Log) { Get-Content -LiteralPath $Log }
+    if ($TrialApp.ExitCode -ne 0) { throw "Download UI test failed ($($TrialApp.ExitCode))." }
+}
+if ($BuildConsentTest) {
+    # Build only. Running this helper is an interactive, separately requested test.
+    $Lab=(New-Item -ItemType Directory -Force -Path "$Build/plugin-tests").FullName
+    $Consent=Join-Path $Lab 'tripper Flipper UAC Test.exe'
+    $ConsentCode=Get-ChildItem -Path 'native/windows/*.cs' | Where-Object { $_.BaseName -in 'Transfer','ManagerUpdate','Inventory','KnownModules','PluginFiles','PluginPackage','PluginInstall','PluginWorker' } | Select-Object -ExpandProperty FullName
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /target:exe /platform:x64 /main:PluginConsent "/out:$Consent" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest @AssemblyRefs @ConsentCode tests/PluginConsent.cs
+    if ($LASTEXITCODE -ne 0) { throw 'UAC test compilation failed.' }
+    Copy-Item -LiteralPath 'native/windows/tripper plugin manager.exe.config' -Destination "$Consent.config"
+    "Interactive UAC probe built at $Consent"
+}
+if ($IconTest) {
+    # Keep the DPI harness and its test entry point out of the distributed folder.
+    $Icons=New-Item -ItemType Directory -Force -Path (Join-Path $Build 'icon-tests')
+    foreach ($Name in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'){
+        Copy-Item -LiteralPath (Join-Path $Output $Name) -Destination $Icons.FullName
+    }
+    Copy-Item -LiteralPath 'native/windows/tripper plugin manager.exe.config' -Destination "$Icons/Scale.exe.config"
+    & dotnet $Compiler /nologo /noconfig /nostdlib /deterministic /optimize+ /warnaserror+ /langversion:7.3 /define:ICON_DPI /target:exe /platform:x64 /main:ManagerIconChecks "/out:$Icons/Scale.exe" /win32icon:native/windows/Tripper.ico /win32manifest:native/windows/app.manifest @AssemblyRefs @Code tests/WindowsIcons.cs
+    if ($LASTEXITCODE -ne 0) { throw 'Icon DPI harness compilation failed.' }
+    & "$Icons/Scale.exe" native/windows/Tripper.ico
+    if ($LASTEXITCODE -ne 0) { throw 'DPI test failed.' }
+    & ./tests/windows-icons.ps1 -AppFolder $Output
+}
+if ($Test -and !$IconTest) {
     $Smoke = Start-Process -FilePath "$Output/tripper plugin manager.exe" -ArgumentList '--test' -WindowStyle Hidden -PassThru
     if (!$Smoke.WaitForExit(60000)) { throw 'Windows UI check timed out.' }
     $Smoke.Refresh()

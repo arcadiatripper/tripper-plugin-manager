@@ -1,14 +1,18 @@
 'use strict'
 const fs=require('node:fs')
+const crypto=require('node:crypto')
 const assert=require('node:assert/strict')
 const path=require('node:path')
 const root=path.join(__dirname,'..')
 const T=require('../core.js')
-const b=JSON.parse(fs.readFileSync(path.join(root,'assets/catalog.js'),'utf8').trim().replace(/^const bundled=/,'').replace(/;$/,''))
+const snapshot=fs.readFileSync(path.join(root,'assets/catalog.js'),'utf8').trim()
+const b=JSON.parse(snapshot.replace(/^const bundled=/,'').replace(/;$/,''))
 const mac={os:'mac',arch:'arm64',system:'14.5.0'},win={os:'win',arch:'x64',system:'10.0.26100.0'}
 let n=0
 function eq(actual,expected){assert.deepEqual(actual,expected);n++}
 function rejects(fn){assert.throws(fn);n++}
+const nativeCatalog=fs.readFileSync(path.join(root,'native/windows/DownloadedFile.cs'),'utf8')
+eq(nativeCatalog.match(/CatalogHash="([0-9a-f]{64})"/)?.[1],crypto.createHash('sha256').update(snapshot).digest('hex'))
 eq(T.cmp('1.10.0','1.9.9'),1)
 eq(T.cmp('v1.1.1','1.1.1.0'),0)
 eq(T.cmp('0.99.2','0.100.0'),-1)

@@ -29,6 +29,8 @@ namespace Tripper {
         }
     }
     internal static class Sources {
+        // The beta is a prerelease and is absent from GitHub's /releases/latest.
+        internal const string FlipperReleases="https://api.github.com/repos/arcadiatripper/flipper-sampler/releases?per_page=20";
         internal static readonly Dictionary<string,string> Feeds=new Dictionary<string,string>{
             {"grain","https://api.github.com/repos/arcadiatripper/flipper-sampler/releases/latest"},
             {"oas","https://open-audio-stack.github.io/open-audio-stack-registry/"},
@@ -173,9 +175,13 @@ namespace Tripper {
             string name=asset?Sources.FileName(url):null;
             if(!Sources.Https(url)||limit<=0||limit>=2147483648L ||
               (asset?(name==null || directory==null || !Regex.IsMatch(hash,@"\A[0-9a-f]{64}\z")):
-                ((!notice&&!Sources.Feeds.ContainsValue(url.AbsoluteUri)&&!(limit==2048&&url.OriginalString==ManagerUpdate.Feed))||directory!=null)))return Fail("invalid");
+                ((!notice&&!Sources.Feeds.ContainsValue(url.AbsoluteUri)&&!(limit==2048&&url.OriginalString==ManagerUpdate.Feed)
+                 &&!(limit==1048576&&url.OriginalString==Sources.FlipperReleases))||directory!=null)))return Fail("invalid");
             string temp=null;
             bool writing=false;
+            // Disposing a stalled HTTP stream can surface as I/O failure instead
+            // of OperationCanceledException. Keep the per-request deadline too.
+            CancellationToken pending=CancellationToken.None;
             using(var life=CancellationTokenSource.CreateLinkedTokenSource(user)){
                 life.CancelAfter(TimeSpan.FromSeconds(asset?3600:35));
                 try {
@@ -184,6 +190,7 @@ namespace Tripper {
                         using(var request=new HttpRequestMessage(HttpMethod.Get,target)){
                             request.Headers.Accept.ParseAdd(asset||notice?"application/octet-stream":"application/json");
                             using(var wait=CancellationTokenSource.CreateLinkedTokenSource(life.Token)){
+                                pending=wait.Token;
                                 wait.CancelAfter(TimeSpan.FromSeconds(asset?35:15));
                                 using(var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,wait.Token).ConfigureAwait(false)){
                                     int status=(int)response.StatusCode;
@@ -206,7 +213,9 @@ namespace Tripper {
                                     }
                                     long bytes=0;
                                     string computed=null;
-                                    using(var output=asset?(Stream)new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true):new MemoryStream())
+                                    var output=asset?(Stream)new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536,true):new MemoryStream();
+                                    writing=false;
+                                    using(output)
                                     using(var sha=SHA256.Create())
                                     using(wait.Token.Register(()=>response.Dispose()))
                                     using(var input=await response.Content.ReadAsStreamAsync().ConfigureAwait(false)){
@@ -223,7 +232,7 @@ namespace Tripper {
                                             await output.WriteAsync(buffer,0,n,wait.Token).ConfigureAwait(false);
                                             if(asset){
                                                 sha.TransformBlock(buffer,0,n,null,0);
-                                                if((DateTime.UtcNow-last).TotalMilliseconds>=150){last=DateTime.UtcNow;progress(bytes);}
+                                                if((DateTime.UtcNow-last).TotalMilliseconds>=150){last=DateTime.UtcNow;progress?.Invoke(bytes);}
                                             }
                                         }
                                         wait.Token.ThrowIfCancellationRequested();
@@ -252,7 +261,11 @@ namespace Tripper {
                     return Fail("redirect");
                 } catch(OperationCanceledException){return Fail(user.IsCancellationRequested?"cancelled":"timeout");}
                 catch(DecoderFallbackException){return Fail("schema");}
-                catch(Exception e){return Fail(user.IsCancellationRequested?"cancelled":life.IsCancellationRequested?"timeout":Error(e,writing));}
+                catch(Exception e){
+                    if(user.IsCancellationRequested)return Fail("cancelled");
+                    if(pending.IsCancellationRequested||life.IsCancellationRequested)return Fail("timeout");
+                    return Fail(Error(e,writing));
+                }
                 finally{if(temp!=null)try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}}
             }
         }

@@ -85,6 +85,7 @@ const managerTime=()=>cacheKey('manager-'+(env.managerVersion||TPM.version)+'-'+
 function refreshManager(){
   managerNotice()
   sidebar()
+  if(activePanel==='detail'&&$('installSection')&&!pluginJob?.busy)detail(detailID,true)
   if(activePanel==='settings'&&panelPage==='updates'&&$('managerSection')){
     const focus=document.activeElement.id
     managerControls($('managerSection'))
@@ -232,12 +233,20 @@ function receive(type,data){
   switch(type){
     case 'ready':initialize(data);break
     case 'active':rescanIfNeeded();break
-    case 'paths':Object.assign(env,data);refreshPathPanel();break
+    case 'paths':Object.assign(env,data);refreshDownloadActions();refreshPathPanel();break
     case 'scanning':
       revealTime=0;scanning=true;render();refreshPathPanel();break
+    case 'scanFailed':
+      scanning=false;scanError=true;scanTargets=null
+      render();refreshPathPanel()
+      if(activePanel==='detail')detail(detailID,true)
+      notify(installed?t('스캔을 마치지 못해 이전 결과를 표시합니다. 다시 스캔해 주세요.','Scan failed. Showing previous results. Please rescan.'):
+        t('스캔을 마치지 못했습니다. 검색 폴더를 확인해 주세요.','Scan failed. Check your scan folders.'))
+      break
     case 'inventory':
-      scanning=false;installed=data.items;warnings=data.warnings||[];scanned=Date.now()
-      rebuild();render();refreshPathPanel()
+      scanning=false;scanError=false;installed=data.items;warnings=data.warnings||[];scanned=Date.now()
+      env.installer=data.installer||null
+      rebuild();finishInstallationCheck();render();refreshPathPanel()
       if(activePanel==='detail')detail(detailID,true)
       if(warnings.length&&!activePanel)notify(t('일부 폴더를 확인하지 못했습니다. 설정에서 확인해 주세요.','Some folders could not be scanned. See Settings.'))
       break
@@ -245,9 +254,12 @@ function receive(type,data){
     case 'manager':onManager(data);break
     case 'managerProgress':onManagerProgress(data);break
     case 'managerDone':onManagerDone(data);break
+    case 'pluginProgress':onPluginProgress(data);break
+    case 'pluginDone':onPluginDone(data);break
     case 'notice':onNotice(data);break
     case 'progress':onProgress(data);break
     case 'download':onDownload(data);break
+    case 'packageOpened':onPackageOpened(data);break
     case 'report':reportResult(data);break
     case 'error':notify(errorMessage(data.error));break
     case 'exported':notify(t('설치 목록을 저장했습니다.','Inventory saved.'));break
@@ -263,8 +275,19 @@ $('menu').onclick=()=>menu(!document.body.classList.contains('show-menu'))
 $('shade').onclick=()=>menu(false)
 $('wordmark').onclick=()=>go('all')
 $('q').oninput=()=>reset()
-$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&currentResults.length===1)detail(currentResults[0].id)}
-$('os').onchange=e=>{platform=e.target.value;reset()}
+$('q').onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='Enter'&&currentResults.length===1){e.preventDefault();detail(currentResults[0].id)}
+  if(e.key==='ArrowDown'){
+    const target=$('rows').querySelector('.open-row,.empty button')
+    if(target){e.preventDefault();target.focus()}
+  }
+}
+$('os').onchange=e=>{
+  platform=e.target.value
+  if(scope==='downloadable'&&platform!=='all'&&platform!==env.os){scope='all';reset(true)}
+  else reset()
+}
 $('format').onchange=e=>{format=e.target.value;reset()}
 $('sort').onclick=toggleSort
 $('gear').onclick=()=>settings()
@@ -281,12 +304,33 @@ $('modal').addEventListener('click',e=>{
   const r=$('modal').getBoundingClientRect()
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel()
 })
-for(const key of ['prev','next'])$(key).onclick=()=>{page+=key==='prev'?-1:1;renderRows();window.scrollTo(0,0)}
+for(const key of ['prev','next'])$(key).onclick=()=>{
+  page+=key==='prev'?-1:1;renderRows()
+  $('main').scrollTop=0
+  $('rows').querySelector('.open-row')?.focus({preventScroll:true})
+}
 document.addEventListener('keydown',e=>{
-  if(e.isComposing)return
+  if(e.defaultPrevented||e.isComposing||e.keyCode===229)return
   const cmd=e.ctrlKey||e.metaKey
   if(cmd&&(e.key==='f'||e.key===',')){e.preventDefault();if(e.key==='f')focusSearch();else settings();return}
-  if(activePanel)return
+  if(activePanel){
+    if(e.altKey&&e.key==='ArrowLeft'&&backTo){e.preventDefault();backTo()}
+    return
+  }
+  if(!cmd&&!e.altKey&&!e.shiftKey&&['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+    const focus=document.activeElement
+    const group=focus.closest('#sortList')?'.menu-item':focus.matches('.open-row')?'.open-row':focus.matches('.row .star')?'.row .star':''
+    if(group){
+      const items=Array.from(document.querySelectorAll(group)),index=items.indexOf(focus)
+      const next=e.key==='Home'?0:e.key==='End'?items.length-1:index+(e.key==='ArrowUp'?-1:1)
+      e.preventDefault()
+      if(next<0&&group==='.open-row')$('q').focus()
+      else if(items[next]){
+        items[next].focus({preventScroll:true})
+        items[next].scrollIntoView({block:'nearest'})
+      }
+    }
+  }
   if(e.key==='Escape'){
     if(!$('sortList').hidden){hideSort();$('sort').focus()}
     if(document.body.classList.contains('show-menu')){menu(false);$('menu').focus()}
@@ -297,7 +341,10 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#sort,#sortList'))hideSort()
   if(!e.target.closest('#menu,#side'))menu(false)
 })
-document.addEventListener('focusin',e=>{if(!e.target.closest('#sort,#sortList'))hideSort()})
+document.addEventListener('focusin',e=>{
+  if(!e.target.closest('#sort,#sortList'))hideSort()
+  if(document.body.classList.contains('show-menu')&&!e.target.closest('#menu,#side'))menu(false)
+})
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyPrefs)
 matchMedia('(max-width: 800px)').addEventListener('change',()=>menu(false))
 if(host)send('init')

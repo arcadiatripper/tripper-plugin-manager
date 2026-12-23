@@ -1,0 +1,13 @@
+{
+  "name": "tripper-icon-artwork",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Pixel-sized renders of the tripper dot glyph on sky glass",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "proof": "node generate.cjs proof",
+    "export": "node generate.cjs export B",
+    "test": "node check.cjs"
+  },
+  "dependencies": { "pngjs": "7.0.0" }
+}

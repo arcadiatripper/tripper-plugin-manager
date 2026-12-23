@@ -48,7 +48,11 @@ function openReport(fromAbout=false){
   const submit=button(submitting?t('보내는 중…','Sending…'):t('제보 보내기','Send report'),()=>{},'action primary')
   submit.type='submit';submit.id='reportSend'
   function update(){
-    submit.disabled=submitting||!host||!consent.checked||!draft.issue.trim()||!email.validity.valid
+    const invalid=!email.validity.valid
+    email.setAttribute('aria-invalid',String(invalid))
+    emailHelp.hidden=!invalid
+    reset.hidden=!draft.issue&&!draft.expected&&!draft.repeat&&!draft.email
+    submit.disabled=submitting||!host||!consent.checked||!draft.issue.trim()||invalid
   }
   function changed(){consent.checked=false;update()}
   function field(key,name,optional,limit,rows,placeholder){
@@ -70,6 +74,10 @@ function openReport(fromAbout=false){
   const repeat=selector(repeatLabel,draft.repeat,repeatText,v=>{draft.repeat=v;changed()},submitting)
   repeat.id='report-repeat';form.append(line(repeatLabel,repeat))
   const email=field('email',t('답변 받을 이메일','Email for follow-up'),true,254,0,'name@example.com')
+  const emailHelp=el('span','warning-text',t('이메일 주소를 확인하거나 비워 두세요.','Check the email address or leave it blank.'))
+  emailHelp.id='reportEmailHelp';emailHelp.setAttribute('role','status')
+  email.setAttribute('aria-describedby',emailHelp.id)
+  email.parentElement.append(emailHelp)
   const info=el('div','report-details'),include=el('input','include'),opt=el('label','report-check')
   include.type='checkbox';include.id='reportInclude';include.checked=draft.include;include.disabled=submitting
   include.onchange=()=>{draft.include=include.checked;changed()}

@@ -3,7 +3,15 @@ const panelNames={general:['일반','General'],paths:['폴더','Folders'],update
 let panelPage='general',detailID=''
 function panel(id,title,back=null,same=false){
   const dialog=$('modal')
-  if(!dialog.open)focusAfter=document.activeElement
+  if(!dialog.open)focusAfter=rememberFocus()
+  if(!back&&activePanel===id&&(same||id==='settings'||id==='detail'))back=backTo
+  if(!back&&activePanel==='activity'&&(id==='settings'||id==='detail')){
+    const file=featuredDownload,y=$('content').scrollTop
+    back=()=>{activity(false,file);$('content').scrollTop=y}
+  }else if(!back&&activePanel==='detail'&&id==='settings'){
+    const plugin=detailID
+    back=()=>detail(plugin)
+  }
   $('toast').hidden=true;$('modalStatus').hidden=true
   $('modalTitle').textContent=title
   $('content').replaceChildren()
@@ -15,9 +23,29 @@ function panel(id,title,back=null,same=false){
   return $('content')
 }
 function closePanel(){
-  if($('modal').open)$('modal').close()
+  if(!$('modal').open)return
+  $('modal').close()
   activePanel='';backTo=null
-  focusAfter?.focus?.({preventScroll:true})
+  focusAfter?.();focusAfter=null
+}
+function keepPanelState(same){
+  const body=$('content')
+  if(!same)return ()=>{}
+  const y=body.scrollTop
+  const active=body.contains(document.activeElement)?document.activeElement:null
+  const open=new Set(Array.from(body.querySelectorAll('details[open]'),d=>d.dataset.file||d.className))
+  const file=active?.closest('.download-card')?.dataset.file
+  const control=file&&['scan-again','open-package','show-file','scan-help'].find(c=>active.classList.contains(c))
+  return ()=>{
+    for(const d of body.querySelectorAll('details'))if(open.has(d.dataset.file||d.className))d.open=true
+    let target=active?.id?$(active.id):null
+    if(control){
+      const card=Array.from(body.querySelectorAll('.download-card')).find(d=>d.dataset.file===file)
+      target=card?.querySelector('.'+control)
+    }
+    if(target&&!target.disabled)target.focus({preventScroll:true})
+    body.scrollTop=y
+  }
 }
 function box(title,parent){
   const section=el('section','section')
@@ -47,6 +75,7 @@ function prefSelect(key,name,choices,disabled=false){
     if(key==='format'&&!$('format').hidden)format=value
     save();render()
     if(key==='language'){settings(panelPage,true);$('setting-language').focus()}
+    if(key==='frequency')$('scheduleHint').textContent=scheduleHint()
   },disabled)
   control.id='setting-'+key
   return control
@@ -60,7 +89,7 @@ function switcher(key,name,note){
   return line(name,input,note)
 }
 function settings(which='general',same=false){
-  const y=$('content').scrollTop
+  const restoreState=keepPanelState(same)
   panelPage=which
   const body=panel('settings',t('설정','Settings'),null,same)
   const tabs=el('div','settings-tabs')
@@ -89,15 +118,25 @@ function settings(which='general',same=false){
   }else if(which==='paths')pathSettings(body)
   else if(which==='updates')releaseSettings(body)
   else about(body)
-  if(same)$('content').scrollTop=y
+  restoreState()
 }
 function nativeHint(body){
   body.append(hint(t('이 기능은 Mac과 Windows 앱에서 사용할 수 있습니다.','Available in the Mac and Windows desktop apps.')))
+}
+function showScanFolders(){
+  settings('paths')
+  const target=$('scanFolders')
+  if(target){
+    target.tabIndex=-1
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'start'})
+  }
 }
 function pathSettings(body){
   const download=box(t('다운로드 위치','Download folder'),body)
   if(!host){nativeHint(download);return}
   const change=button(t('변경','Change'),()=>send('choose',{id:'download'}))
+  change.id='downloadChange'
   const reset=button(t('기본 위치로','Restore default'),()=>send('defaultDownload'),'link')
   reset.hidden=!env.changed
   change.disabled=reset.disabled=hasPending()
@@ -105,8 +144,9 @@ function pathSettings(body){
   download.append(hint(hasPending()?t('진행 중인 다운로드가 끝나면 변경할 수 있습니다.','Wait for the download queue to finish before changing this folder.'):
     t('설치 파일을 저장하는 위치입니다. 플러그인 설치 경로는 제작사의 설치 프로그램에서 지정합니다.','This folder stores downloads. The publisher’s installer controls the installation path.')))
   download.append(switcher('scanOnReturn',t('설치 후 자동 스캔','Rescan after installation'),
-    t('받은 파일의 위치를 열고 앱으로 돌아오면 설치 폴더를 다시 확인합니다.','Check plugin folders when you return after revealing a downloaded file.')))
+    t('다운로드한 파일이나 폴더를 열고 앱으로 돌아오면 설치 여부를 확인합니다.','Check for installed plug-ins when you return after opening a download or its folder.')))
   const custom=box(t('추가 검색 폴더','Additional plugin folders'),body)
+  custom.id='scanFolders'
   for(const [i,path] of env.folders.entries()){
     const row=el('div','setting')
     row.append(el('span','path',path),button(t('목록에서 빼기','Remove'),()=>send('removeRoot',{id:String(i)}),'link'))
@@ -122,8 +162,9 @@ function pathSettings(body){
   fold.append(el('summary','',t('기본 경로 ','Default paths · ')+env.standard.length+t('곳','')))
   for(const path of env.standard)fold.append(el('p','path',path))
   standard.append(fold,hint(env.os==='mac'?'AU · VST3 · CLAP · VST':'VST3 · CLAP · VST (.dll)'))
-  if(warnings.length){
+  if(warnings.length||scanError){
     const note=box(t('스캔 경고','Scan warnings'),body)
+    if(scanError)note.append(hint(t('마지막 스캔을 완료하지 못했습니다. 위에서 다시 스캔해 주세요.','The last scan failed. Choose Rescan above to try again.')))
     for(const w of TPM.unique(warnings))
       note.append(hint(w==='limit'?t('검색 한도에 도달했습니다. 더 작은 폴더를 선택해 주세요.','Scan limit reached. Choose a smaller folder.'):t('읽을 수 없는 위치 · ','Could not read · ')+w))
   }
@@ -166,7 +207,8 @@ function managerControls(section){
   const status=manager.busy?t('새 버전을 확인하고 있습니다.','Checking for updates…'):
     manager.installing?t('파일을 확인한 뒤 매니저를 다시 엽니다.','Verifying files before reopening the manager…'):
     manager.applying?manager.cancelling?t('취소 중…','Cancelling…'):t('업데이트를 받는 중입니다.','Downloading the update…'):
-    manager.available?pending?t('플러그인 다운로드가 끝나면 업데이트할 수 있습니다.','Wait for your plug-in downloads to finish.'):
+    manager.available?pending?pluginJob?.busy?t('플러그인 설치가 끝나면 매니저를 업데이트할 수 있습니다.','Wait for plug-in installation to finish.'):
+    t('플러그인 다운로드가 끝나면 업데이트할 수 있습니다.','Wait for your plug-in downloads to finish.'):
     byteText(manager.size)+t(' · 확인 후 매니저만 다시 엽니다.',' · Only the manager restarts after confirmation.'):
     manager.older&&!manager.checkError?t('설치된 버전이 업데이트 공지보다 최신입니다.','Your installed version is newer than the update notice.'):
     manager.version&&!manager.checkError?t('최신 버전입니다.','Up to date.'):t('이 앱의 새 버전을 확인합니다.','Check for a new version of this app.')
@@ -201,6 +243,11 @@ function managerControls(section){
       external(t('홈페이지에서 받기','Download from website'),'https://arcadiatripper.com/'+t('ko','en')+'/updater/')))
   }
 }
+function scheduleHint(){
+  if(prefs.frequency==='manual')return t('직접 확인할 때만 매니저와 플러그인의 새 버전을 조회합니다.','Check for new releases only when you request it.')
+  if(prefs.frequency==='startup')return t('앱을 열 때마다 매니저와 플러그인의 새 버전을 확인합니다.','Check for manager and plug-in updates each time the app opens.')
+  return t('마지막 확인 후 24시간이 지나 앱을 열면 새 버전을 확인합니다.','Check for updates when you open the app at least 24 hours after the last check.')
+}
 function releaseSettings(body){
   if(host){
     const managerBox=el('section','section')
@@ -212,7 +259,7 @@ function releaseSettings(body){
   if(!host)nativeHint(source)
   source.append(line(t('자동 확인','Check automatically'),prefSelect('frequency',t('자동 확인','Check automatically'),{
     daily:t('하루 한 번','Once a day'),startup:t('앱을 열 때마다','At startup'),manual:t('수동','Manually')},!host)))
-  source.append(hint(t('‘하루 한 번’은 마지막 확인 후 24시간이 지나 앱을 열 때 매니저와 플러그인의 새 버전을 확인합니다.','“Once a day” checks the manager and plug-ins when you open the app at least 24 hours after the last check.')))
+  const timing=hint(scheduleHint());timing.id='scheduleHint';source.append(timing)
   for(const [id,name] of Object.entries(feedNames)){
     const c=checks[id]||{}
     const text=c.at?dateText(c.at):t('기본 목록 · ','Bundled · ')+dateText()
@@ -224,12 +271,12 @@ function releaseSettings(body){
     source.append(line(name,c.error?flex(status,retry):status,extra))
   }
   firstReleaseControl(source)
-  const check=button(checking?t('확인 중…','Checking…'):t('지금 확인','Check now'),()=>checkNow(),'action primary')
+  const check=button(checking?t('확인 중…','Checking…'):t('모두 확인','Check all'),()=>checkNow(),'action primary')
   check.id='checkNow';check.disabled=!host||checking
   source.append(check)
-  const skipped=box(t('건너뛴 버전','Skipped versions'),body)
   const pairs=Object.entries(prefs.ignored)
-  if(!pairs.length)skipped.append(hint(t('건너뛴 버전이 없습니다.','No versions skipped.')))
+  if(!pairs.length)return
+  const skipped=box(t('건너뛴 버전','Skipped versions'),body)
   for(const [id,v] of pairs){
     const p=groupsByID.get(id)
     skipped.append(line(p?.name||id,button(t('다시 알림','Restore'),()=>{
@@ -244,7 +291,9 @@ function about(body){
   const report=button(t('버그 제보','Report a bug'),()=>openReport(true),'link')
   report.id='aboutReport'
   about.append(flex(host&&button(t('매니저 업데이트','Manager update'),()=>settings('updates'),'link'),report))
-  about.append(hint(t('오픈소스 악기와 이펙트를 찾고 설치한 버전을 관리합니다. 파일을 받더라도 자동으로 실행하거나 교체하지 않습니다.','Discover open-source instruments and effects, and track installed versions. Downloads are never run or installed automatically.')))
+  about.append(hint(env.os==='win'&&env.installer?
+    t('flipper의 Windows VST3는 설치 또는 업데이트를 선택하면 자동으로 설치됩니다. 수동 다운로드와 다른 제품은 직접 설치하세요.','Choose Install or Update for flipper VST3 on Windows. Manual downloads and other products require separate installation.'):
+    t('오픈소스 악기와 이펙트를 찾고 설치한 버전을 관리합니다. 받은 파일은 직접 설치하세요.','Discover open-source instruments and effects and track installed versions. Install downloaded files manually.')))
   const privacy=box(t('개인정보와 네트워크','Privacy and network'),body)
   privacy.append(hint(t('폴더 경로, 설치 정보, 즐겨찾기와 기록은 기기에서만 처리합니다. 업데이트를 확인할 때는 Open Audio Stack과 GitHub에 공개 자료만 요청합니다. 별도의 계정이나 이용 추적이 없습니다.','Paths, inventory, favorites and history stay on this device. Checks request only public data from Open Audio Stack and GitHub. No account or analytics.')))
   privacy.append(hint(t('버그 제보는 동의 후 전송을 누를 때만 Google 설문지로 보냅니다. 이메일과 표시된 환경 정보는 선택 사항입니다.','Reports go to Google Forms after you agree and press Send report. Email and the displayed system details are optional.')))
@@ -253,7 +302,10 @@ function about(body){
   credits.append(hint(t('목록 데이터는 CC0, LINE Seed KR 글꼴은 SIL OFL 1.1로 제공됩니다. 개별 플러그인의 배포 조건은 제작자 페이지에서 확인해 주세요. 목록의 아이콘은 제품 유형을 나타냅니다.','Registry data is CC0. LINE Seed KR is licensed under SIL OFL 1.1. Each plugin has its own terms. List icons represent categories.')))
   const keys=box(t('단축키','Keyboard shortcuts'),body)
   const mod=env.os==='mac'||!env.os&&/Mac/.test(navigator.platform)?'⌘':'Ctrl'
-  keys.append(line(t('검색','Search'),el('kbd','',mod+' F')),line(t('설정','Settings'),el('kbd','',mod+' ,')),line(t('닫기','Close'),el('kbd','','Esc')))
+  keys.append(line(t('검색','Search'),el('kbd','',mod+' F')),
+    line(t('목록 이동','Browse results'),el('kbd','','↑  ↓')),
+    line(t('선택한 항목 열기','Open selection'),el('kbd','','Enter')),
+    line(t('설정','Settings'),el('kbd','',mod+' ,')),line(t('닫기','Close'),el('kbd','','Esc')))
 }
 function exportCSV(){
   if(!host||!installed?.length){notify(t('저장할 설치 정보가 없습니다.','No inventory to export.'));return}
@@ -273,30 +325,39 @@ function notesFor(p){
 function detail(id,same=false){
   const p=groupsByID.get(id)
   if(!p){closePanel();return}
-  const before=$('content').scrollTop
+  const restoreState=keepPanelState(same)
+  const prior=same&&detailID===id?$('matchQuery'):null
+  const recipe=selectedFiles(p).length||pluginJob?.busy&&pluginJob.product===p.id?installRecipe(p):null
   detailID=id
   const body=panel('detail',p.name,null,same)
   const meta=el('div','summary')
   meta.append(el('b','',p.author||typeName(p.type)),hint([typeName(p.type),p.license?.toUpperCase(),platformText(p)].filter(Boolean).join('  /  ')))
   body.append(flex(art(p),meta,starButton(p)))
+  // Keep the action, available version and important notices above long
+  // descriptions and lists of previously installed formats.
+  const description=document.createDocumentFragment()
   const desc=pluginDescription(p)
-  if(desc)body.append(el('p','description',desc))
+  if(desc)description.append(el('p','description',desc))
   if(!isGrain(p)&&!p.local&&prefs.language==='ko'&&p.description){
     if(p.descriptionKo){
       const original=el('details','notes original')
       original.append(el('summary','','원문 설명'),el('p','',p.description))
-      body.append(original)
-    }else body.append(hint('공개 목록의 원문입니다. 한국어 요약은 아직 준비 중입니다.'))
+      description.append(original)
+    }else description.append(hint('공개 목록의 원문입니다. 한국어 요약은 아직 준비 중입니다.'))
   }
-  if(p.beta){
-    const betaNote=el('div','callout',t('0.9.0 Beta는 직접 선택해 받으실 수 있습니다. Mac은 Apple 공증 전이며 Windows는 서명되지 않았습니다.','0.9.0 Beta is an optional download. The Mac package is not notarized. The Windows build is unsigned.'))
-    body.append(betaNote)
-  }else if(p.installs.length)installations(body,p)
+  if(p.beta&&!recipe)body.append(el('div','callout',env.os==='win'?
+    t('0.9.0 Beta는 서명되지 않은 Windows 패키지입니다.','0.9.0 Beta for Windows is unsigned.'):
+    t('0.9.0 Beta는 Apple 공증 전입니다.','0.9.0 Beta for Mac is not notarized.')))
   if(!p.local&&!p.pending){
     const source=p.beta?t('공개 베타','Public beta'):p.official?t('제작사 정식판','Official release'):t('공개 목록 버전','Registry version')
     const release=box(source+'   '+versionText(p.version),body)
+    const extra=document.createDocumentFragment()
+    if(recipe){
+      release.id='installSection'
+      release.firstChild.append(el('span','tag','Windows x64 · VST3 · '+byteText(recipe.size)))
+    }
     const releaseID=isGrain(p)?'grain':p.id===TPM.ids.surge?'surge':p.id===TPM.ids.dexed?'dexed':'oas'
-    if(!p.beta)release.append(hint([p.official?'GitHub Releases':'Open Audio Stack',p.date,t('확인 ','Checked ')+dateText(checks[releaseID]?.at)].filter(Boolean).join('  ·  ')))
+    if(!p.beta)extra.append(hint([p.official?'GitHub Releases':'Open Audio Stack',p.date,t('확인 ','Checked ')+dateText(checks[releaseID]?.at)].filter(Boolean).join('  ·  ')))
     if(!p.official&&!p.verified)release.append(el('p','warning-text',t('공개 목록의 검증이 끝나지 않아 버전 비교와 파일 받기를 보류했습니다.','Pending registry verification. Version checks and downloads are unavailable.')))
     const note=checks[releaseID]?.error
     if(note)release.append(el('p','warning-text',(note==='rate'?sourceError(checks[releaseID])+' ':'')+t('최근 확인에 실패해 저장된 정보를 표시합니다.','The last check failed. Showing saved data.')))
@@ -305,7 +366,8 @@ function detail(id,same=false){
       const important=p.notice?.important&&p.state==='update'
       details.open=!!important
       details.append(el('summary','',important?t('중요 업데이트','Important update'):t('변경 사항','Release notes')),el('p','',notesFor(p)))
-      release.append(details)
+      if(important)release.append(details)
+      else extra.append(details)
     }
     const options=flex()
     const files=selectedFiles(p)
@@ -313,11 +375,50 @@ function detail(id,same=false){
     const mixed=p.state==='mixed'||p.state==='ahead'
     const wrongOS=platform!=='all'&&platform!==env.os
     const wrongFormat=format!=='all'&&!files.length&&TPM.packagesFor(p,env).length
-    if(host&&files.length&&!mixed){
-      const current=p.state==='current'
-      options.append(button(current?t('다시 받기','Download again'):p.beta?t('베타 다운로드','Download beta'):t('다운로드','Download'),()=>review([p]),'action primary'))
+    if(p.state==='update'&&!recipe){
+      const older=p.installs.filter(i=>TPM.compareInstallation(i,p,env)===-1)
+      if(older.length)release.append(hint(t('업데이트 대상 · ','Updating · ')+TPM.unique(older.map(i=>i.format+' '+versionText(i.version))).join('  ·  ')))
     }
-    if(p.state==='update'){
+    if(recipe&&!mixed){
+      installControls(release,options,p,recipe)
+    }else if(host&&files.some(isInQueue)){
+      release.append(hint(t('이 파일은 이미 대기열에 있습니다.','This download is already in the queue.')))
+      options.append(button(t('진행 상황 보기','Show progress'),()=>activity(),'action primary'))
+      if(files.some(f=>!isInQueue(f)))options.append(button(t('다른 파일 받기','Download another file'),()=>review([p])))
+    }else if(host&&files.length&&!mixed){
+      const current=p.state==='current'
+      const saved=downloadedFor(p,files)
+      if(saved){
+        const kind=downloadKind(saved.file)
+        const result=packageResults.get(saved)
+        release.append(hint(t('다운로드 완료 · ','Downloaded · ')+saved.file))
+        if(result?.error==='openManually'){
+          release.append(hint(handoffMessage(saved,result.error)))
+          options.append(button(t('탐색기에서 파일 보기','Show in Explorer'),()=>revealPackage(saved),'action primary'))
+        }else if(result&&!result.error&&canScanDownload(saved)){
+          const checked=unresolvedDownload(saved)
+          release.append(hint(checked?.message||handoffMessage(saved,null)))
+          if(checked)release.append(checkHelp(checked))
+          const scan=button(scanning?t('스캔 중…','Scanning…'):checked?t('다시 스캔','Rescan'):t('설치 후 다시 스캔','Rescan after installation'),()=>checkInstallation(saved),'action primary scan-again')
+          scan.disabled=scanning||!!pluginJob?.busy
+          options.append(scan,button(t('받은 파일 보기','View download'),()=>activity(false,saved)))
+        }else{
+          release.append(hint(!canScanDownload(saved)?manualFormatGuide(saved):nextStep(kind)))
+          const run=button(downloadLabel(kind),()=>openPackage(saved),'action primary open-package')
+          run.disabled=!!packageRequest||manager.applying||!!pluginJob?.busy
+          options.append(run)
+        }
+        options.append(button(t('다시 받기','Download again'),()=>review([p])))
+      }else{
+        if(!p.beta&&!current)release.append(el('p','next-step',t('다운로드 후 받은 파일을 열어 설치하세요.','After downloading, open the file to install it.')))
+        if(current)release.firstChild.append(el('span','tag positive',t('설치됨','Installed')))
+        const title=current?t('다시 받기','Download again'):p.beta?t('베타 다운로드','Download beta'):
+          p.state==='update'?t('업데이트 파일 받기','Download update'):t('다운로드','Download')
+        options.append(button(title,()=>review([p]),current?'action':'action primary'))
+      }
+    }
+    const isInstalling=pluginJob?.busy&&pluginJob.product===id
+    if(!isInstalling&&p.state==='update'){
       options.append(button(isIgnored(p)?t('다시 알림','Restore update'):t('이 버전 건너뛰기','Skip this version'),()=>{
         if(isIgnored(p))delete prefs.ignored[p.id]
         else prefs.ignored[p.id]=p.version
@@ -325,14 +426,14 @@ function detail(id,same=false){
       }))
     }
     const url=p.official||p.url
-    if(url)options.append(external(p.official?t('공식 릴리스','Official release'):t('제작자 페이지','Developer page'),url,options.childElementCount?'link':'action primary'))
-    release.append(options)
+    if(url&&!isInstalling)options.append(external(p.official?t('공식 릴리스','Official release'):t('제작자 페이지','Developer page'),url,options.childElementCount?'link':'action primary'))
+    if(options.childElementCount){options.classList.add('package-options');release.append(options)}
     if(p.state==='mixed')release.append(el('p','warning-text',t('더 높거나 확인할 수 없는 버전이 함께 있습니다. 설치본을 확인해 주세요.','A newer or unconfirmed build is also installed. Review all copies.')))
     else if(mixed)release.append(el('p','warning-text',t('더 높은 버전이 설치되어 있습니다. 각 형식의 버전을 확인해 주세요.','A newer build is installed. Check the versions of each format.')))
     else if(!host)nativeHint(release)
     else if(wrongOS||wrongFormat){
       release.append(hint(wrongOS?t('선택한 운영체제가 이 기기와 다릅니다.','Your system differs from the selected platform.'):t('선택한 형식으로 받을 수 있는 파일이 없습니다.','No matching download for this format.')))
-      release.append(button(t('필터 초기화','Clear filters'),()=>{clearFilters();detail(p.id,true)},'link'))
+      release.append(button(t('필터 초기화','Clear filters'),()=>{clearSelections();detail(p.id,true)},'link'))
     }
     else if(!match.length)release.append(hint(t('이 기기의 OS와 CPU에 맞는 파일을 확인할 수 없습니다.','No confirmed file for this OS and CPU.')))
     else if(!files.length){
@@ -340,7 +441,14 @@ function detail(id,same=false){
         match.every(TPM.unstable)?t('개발판은 앱에서 받지 않습니다.','Development builds are excluded from in-app downloads.'):
         t('검증 가능한 다운로드가 없습니다. 제작자 페이지를 확인해 주세요.','No verified package available. Check the publisher’s page.')
       release.append(hint(text))
-    }else release.append(hint([systems[env.os],env.arch,TPM.unique(files.flatMap(f=>f.formats)).join(' · '),files.length===1?byteText(files[0].size):''].filter(Boolean).join('  /  ')))
+    }else if(!recipe)release.append(hint([systems[env.os],env.arch,TPM.unique(files.flatMap(f=>f.formats)).join(' · '),files.length===1?byteText(files[0].size):''].filter(Boolean).join('  /  ')))
+    release.append(extra)
+    if(recipe){
+      const info=el('details','notes package-source')
+      info.append(el('summary','',t('서명되지 않은 베타 · 출처 및 SHA-256','Unsigned beta · Source and SHA-256')),
+        el('p','path',recipe.url),el('p','hash',recipe.hash))
+      release.append(info)
+    }
     if(p.previous?.length){
       const older=el('details','notes history')
       older.append(el('summary','',t('이전 릴리스','Earlier releases')),hint(t('이전 프로젝트 호환성을 확인할 때 참고하세요. 설치본을 바꾸기 전에 프로젝트 사본을 저장해 주세요.','For session compatibility. Back up your project before changing versions.')))
@@ -351,8 +459,9 @@ function detail(id,same=false){
       p.image&&external(t('화면 이미지','Screenshot'),p.image),
       p.audio&&external(t('데모 음원 · FLAC','Audio demo · FLAC'),p.audio)))
   }
+  body.append(description)
+  if(p.installs.length)installations(body,p)
   if(p.beta){
-    if(p.installs.length)installations(body,p)
     if(host){
       const status=box(t('정식판 확인','Release checks'),body)
       firstReleaseControl(status)
@@ -367,28 +476,31 @@ function detail(id,same=false){
     }
   }
   if(p.legacy)body.append(button(t('flipper 보기','View flipper'),()=>detail(TPM.ids.grain),'link'))
-  else if(p.local)matchPicker(body,p)
-  if(same)$('content').scrollTop=before
+  else if(p.local)matchPicker(body,p,prior)
+  restoreState()
 }
 function installations(body,p){
   const section=box(t('이 기기에 설치됨','Installed on this device'),body)
+  const otherBuild=installRecipe(p)?.status==='replace'
   const versions=TPM.unique(p.installs.map(i=>i.version))
   const dup=TPM.duplicateInstalls(p)
   if(dup||versions.length>1)section.append(el('p','warning-text',dup?t('같은 형식의 설치본이 여러 위치에 있습니다.','Duplicate installations in the same format.'):t('형식별로 설치 버전이 다릅니다.','Versions differ between formats.')))
-  if(p.installs.some(i=>i.matchedPackage))section.append(hint(t('파일 크기와 SHA-256이 배포본과 일치하면 배포 버전으로 비교합니다.','Modules matching a release by size and SHA-256 are compared using its release version.')))
+  if(!otherBuild&&p.installs.some(i=>i.matchedPackage))section.append(hint(t('파일 크기와 SHA-256이 배포본과 일치하면 배포 버전으로 비교합니다.','Modules matching a release by size and SHA-256 are compared using its release version.')))
   const suite=TPM.unique(p.installs.map(i=>TPM.clean(i.name))).length>1
   for(const entry of p.installs){
     const entryLine=el('div','install')
     if(suite)entryLine.append(el('b','',entry.name))
     const row=flex(el('span','tag',entry.format),el('b','',versionText(entry.version)))
     const comparison=TPM.compareInstallation(entry,p,env)
-    if(p.version&&comparison!==null)row.append(el('span',comparison===0?'muted positive':comparison===-1?'muted':'warning-text',
+    const different=otherBuild&&entry.format==='VST3'
+    if(different)row.append(el('span','warning-text',t('다른 빌드','Different build')))
+    else if(p.version&&comparison!==null)row.append(el('span',comparison===0?'muted positive':comparison===-1?'muted':'warning-text',
       comparison===0?t('버전 일치','Up to date'):comparison===1?t('상위 버전','Newer'):'→ '+versionText(p.version)))
     else if(p.version)row.append(hint(t('비교 불가','Not comparable')))
     const control=iconButton('folder',t('폴더에서 보기','Reveal in folder'),()=>send('reveal',{id:entry.token}))
     row.append(control)
     entryLine.append(row)
-    if(entry.matchedPackage){
+    if(entry.matchedPackage&&!different){
       const file=entry.fileVersion&&TPM.cmp(entry.fileVersion,entry.version)!==0?
         t(' · 파일 표기 ',' · File version ')+versionText(entry.fileVersion):''
       entryLine.append(hint(t('배포본 일치','Release match')+file))
@@ -405,12 +517,13 @@ function installations(body,p){
     },'link'))
   }
 }
-function matchPicker(body,p){
+function matchPicker(body,p,prior){
   const area=box(t('공개 목록과 연결','Match to the catalog'),body)
   area.append(hint(t('같은 제품인지 제작자와 이름을 확인해 주세요. 연결하면 호환되는 형식의 배포 버전을 비교합니다.','Verify both name and publisher before matching. Only compatible formats are compared.')))
   const input=el('input','plain-field')
-  input.type='search';input.placeholder=t('목록에서 검색','Search the catalog')
-  label(input,input.placeholder);input.value=p.candidate?groupsByID.get(p.candidate).name:p.name
+  input.id='matchQuery';input.type='search';input.placeholder=t('목록에서 검색','Search the catalog')
+  label(input,input.placeholder);input.value=prior?prior.value:p.candidate?groupsByID.get(p.candidate).name:p.name
+  if(prior)input.setSelectionRange(prior.selectionStart,prior.selectionEnd,prior.selectionDirection)
   const list=el('div','matches')
   function matches(){
     list.replaceChildren()

@@ -22,7 +22,13 @@ class PortableTests {
     }
     static readonly byte[] bytes=Encoding.UTF8.GetBytes("safe fixture bytes – no installer");
     const string Root="https://github.com/example/test/releases/download/1.2.0/";
+    class DisconnectedContent:HttpContent{
+        protected override bool TryComputeLength(out long length){length=0;return false;}
+        protected override Task SerializeToStreamAsync(Stream s,TransportContext c){throw new IOException("disconnected");}
+        protected override Task<Stream> CreateContentReadStreamAsync(){throw new IOException("disconnected");}
+    }
     class Handler:HttpMessageHandler{
+        public bool disconnected;
         public string redirect=null;
         public int status=200;
         public string after,remaining,reset;
@@ -35,11 +41,32 @@ class PortableTests {
                 moved.Headers.Location=new Uri(redirect);
                 return Task.FromResult(moved);
             }
-            var response=new HttpResponseMessage((HttpStatusCode)status){Content=new ByteArrayContent(bytes)};
+            var response=new HttpResponseMessage((HttpStatusCode)status){
+                Content=disconnected?(HttpContent)new DisconnectedContent():new ByteArrayContent(bytes)
+            };
             if(after!=null)response.Headers.TryAddWithoutValidation("Retry-After",after);
             if(remaining!=null)response.Headers.TryAddWithoutValidation("X-RateLimit-Remaining",remaining);
             if(reset!=null)response.Headers.TryAddWithoutValidation("X-RateLimit-Reset",reset);
             return Task.FromResult(response);
+        }
+    }
+    class Stalled:HttpMessageHandler{
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){
+            var task=new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using(token.Register(()=>task.TrySetException(new IOException("stream closed at idle deadline"))))
+                return await task.Task;
+        }
+    }
+    static async Task IdleChecks(){
+        using(var client=new HttpClient(new Stalled()){Timeout=TimeSpan.FromSeconds(25)})
+        using(var cancel=new CancellationTokenSource(100)){
+            var transfer=new Transfer(client);
+            var feed=new Uri(Sources.Feeds["oas"]);
+            Check((await transfer.Fetch(feed,65536,null,null,null,cancel.Token)).error=="cancelled","user cancelled stalled request");
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var result=await transfer.Fetch(feed,65536,null,null,null,CancellationToken.None);
+            Check(result.error=="timeout" && clock.Elapsed.TotalSeconds<24,"idle stream signalled I/O failure, not offline");
+            Console.WriteLine("PASS cancellation and idle response deadline");
         }
     }
     static async Task Run(string dir){
@@ -153,6 +180,9 @@ class PortableTests {
             Check((await Fetch(new string('a',64))).error=="hash" && !File.Exists(published),"hash");
             Check((await Fetch(null,1)).error=="size","limit");
             Check((await Fetch(null,bytes.Length+3)).error=="size","truncated");
+            fake.disconnected=true;
+            Check((await Fetch()).error=="offline" && !File.Exists(published),"response body failure before first byte is not a storage error");
+            fake.disconnected=false;
             Check(marked==0,"unverified not published");
             fake.status=429;
             long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -175,6 +205,7 @@ class PortableTests {
             Check(first.hash==hash && read==bytes.Length&&first.name=="Installer.exe"&&marked==1,"verified");
             Check(File.ReadAllBytes(published).SequenceEqual(bytes),"content");
             Check((await Fetch()).name=="Installer (1).exe","no overwrite");
+            Check((await transfer.Fetch(source,bytes.Length,hash,dir,null,CancellationToken.None)).name=="Installer (2).exe","optional progress callback");
             using(var stop=new CancellationTokenSource()){
                 stop.Cancel();
                 Check((await Fetch(null,0,stop.Token)).error=="cancelled","cancel");
@@ -289,7 +320,13 @@ class PortableTests {
         UpdateChecks();
         string temp=Path.Combine(Path.GetTempPath(),"tripper-check-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        try{ReplacementChecks(temp);await Run(temp);if(args.Contains("--live"))await Live(temp);return 0;}catch(Exception e){Console.WriteLine("FAIL "+e);return 1;}
+        try{
+            ReplacementChecks(temp);
+            await Run(temp);
+            if(args.Contains("--idle"))await IdleChecks();
+            if(args.Contains("--live"))await Live(temp);
+            return 0;
+        }catch(Exception e){Console.WriteLine("FAIL "+e);return 1;}
         finally{Directory.Delete(temp,true);}
     }
 }

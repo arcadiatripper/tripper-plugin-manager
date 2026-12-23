@@ -1,12 +1,12 @@
 # tripper plugin manager · 0.2.1
 
-설치한 플러그인의 버전을 확인하고 원하는 파일을 받는 한국어·영어 데스크톱 앱입니다. flipper 0.9.0 Beta를 받을 수 있습니다. **설정 → 업데이트 → 매니저 업데이트**에서 매니저 자체를 업데이트할 수 있습니다. 플러그인 설치와 교체는 직접 진행해 주세요.
+설치한 플러그인의 버전을 확인하고 원하는 파일을 받는 한국어·영어 데스크톱 앱입니다. Windows x64에서는 flipper 0.9.0 Beta VST3 상세 화면에서 **설치** 또는 **업데이트**를 선택할 수 있습니다. 오픈소스 플러그인은 다운로드 후 **설치 프로그램 실행** 또는 **ZIP 열기**로 설치를 진행하고 **설치 후 다시 스캔**을 누르세요. Mac에서는 Finder에서 받은 파일을 여세요. 매니저 자체는 **설정 → 업데이트 → 매니저 업데이트**에서 따로 업데이트합니다.
 
 [다운로드 · Downloads](https://github.com/arcadiatripper/tripper-plugin-manager/releases/tag/v0.2.1) · [시작하기 · Getting started](docs/START.md) · [버그 제보 · Report a bug](https://docs.google.com/forms/d/e/1FAIpQLSc4tjuBjtWJbI-nCVI9LOK0UZ9FFs91m72VPgPtxkXu4mQ-YQ/viewform) · [출처 · Notices](docs/NOTICES.md) · [flipper](https://github.com/arcadiatripper/flipper-sampler)
 
 **Windows 0.2.0 연결 오류**가 있으면 기존 앱을 종료하고 [0.2.1 Windows ZIP](https://github.com/arcadiatripper/tripper-plugin-manager/releases/download/v0.2.1/tripper-plugin-manager-0.2.1-Windows-x64.zip) 전체를 새 폴더에 풀어 실행하세요. 기존 설정과 즐겨찾기는 유지됩니다. 0.2.1부터는 Windows가 지원하는 보안 연결 방식을 사용합니다.
 
-Browse instruments and effects, compare versions and download files. To update the app itself, open **Settings → Updates → Manager update**. The manager asks before replacing itself. It does not install plug-ins or run their installers.
+Browse instruments and effects, compare versions and download files. On Windows x64, select **Install** or **Update** for flipper 0.9.0 Beta VST3. For open-source plug-ins, choose **Run installer** or **Open ZIP**, complete the installation, then choose **Rescan after installation**. On Mac, open your download in Finder. Update the app itself separately in **Settings → Updates → Manager update**.
 
 [홈페이지](https://arcadiatripper.com/ko/updater/) · [Website](https://arcadiatripper.com/en/updater/)
 
@@ -52,6 +52,20 @@ dotnet run --project tests/TransferChecks.csproj -c Release
 ```
 
 On a Mac with the .NET 10 SDK, `sh tools/build-windows.sh` and `sh tests/windows.sh` build the Windows package and check the managed code and PE files. Run the desktop tests on Windows.
+
+Add `-IconTest` on Windows to check the embedded artwork, Explorer, a temporary shortcut, the live window and repeated DPI changes. See [Crystal Aero artwork](tools/icon/README.md) for the source, previews and macOS iconset export.
+
+To test the Windows VST3 installer, pass `-PluginArchive <path-to-official-Windows-beta.zip>` and optionally `-PluginLiveTest`. These tests use isolated directories. The latter runs a test build of the desktop UI and downloads the official beta. See [Windows plug-in installation](docs/PLUGIN-INSTALL.md) for the separate consent test and the release review checklist.
+
+Use `-DownloadLiveTest` to check the Windows download actions. A separate WebView2 test build downloads Dexed (EXE), ZL Compressor (MSI) and RipplerX (ZIP) into a temporary profile. It records the Windows launch requests without starting any installers or Explorer. Screenshots and a log are saved in `build/download-tests`.
+
+After `-UpdateTest`, run `dotnet run --project tests/TransferChecks.csproj -c Release -- --idle` to exercise a stalled response and distinguish the 15-second metadata timeout from a user cancellation. This test uses an in-memory HTTP handler.
+
+Direct file opening requires a match against the bundled catalog or the pinned flipper package. New release files remain available through Explorer until reviewed. When refreshing `assets/catalog.js`, review the Windows offers and update `CatalogHash` in `native/windows/DownloadedFile.cs` to the SHA-256 of the trimmed UTF-8 text. Verify with `node tests/core.cjs` and `-DownloadLiveTest`.
+
+### Check the smallest Windows layout
+
+Open `tests/screen.html?win-actions,720,460` or `tests/screen.html?en-dark-win-actions,720,460` locally. The page title reports the test result and the number of products with compatible packages. The check visits every detail page, checks horizontal overflow and verifies that each available main action fits without scrolling. It uses the test inventory and makes no downloads.
 
 ### Optional integration checks
 

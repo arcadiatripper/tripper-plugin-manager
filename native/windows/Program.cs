@@ -27,6 +27,10 @@ namespace Tripper {
     internal static class Program {
         [STAThread]
         private static int Main(string[] args){
+#if PLUGIN_DESKTOP_TEST || DOWNLOAD_DESKTOP_TEST
+            if(!args.SequenceEqual(new[]{"--test","--live"}))return 2;
+#endif
+            if(args.Length>0 && args[0]==PluginWorker.Switch)return PluginWorker.Run(args);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if(args.Length==2 && args[0]=="--finish-update" && int.TryParse(args[1],out int oldPid))
@@ -56,11 +60,12 @@ namespace Tripper {
         public int width {get;set;}=1110;
         public int height {get;set;}=790;
     }
-    internal sealed class Manager:Form {
+    internal sealed partial class Manager:Form {
         const string Domain="tripper-manager.example";
         const string Home="https://"+Domain+"/index.html";
         const string RuntimeUrl="https://developer.microsoft.com/microsoft-edge/webview2/";
         readonly WebView2 view=new WebView2();
+        readonly WindowIcons windowIcons=new WindowIcons();
         readonly JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024,RecursionLimit=32};
         readonly HttpClient client=Transfer.Client();
         readonly HashSet<string> feeds=new HashSet<string>();
@@ -69,6 +74,7 @@ namespace Tripper {
         readonly Settings config;
         readonly CancellationTokenSource shuttingDown=new CancellationTokenSource();
         CancellationTokenSource download;
+        TaskCompletionSource<bool> quitDecision;
         ManagerUpdate managerRelease;
         string managerEnvelope;
         bool fetchingManager,installingManager,checkingManager,reporting;
@@ -97,8 +103,10 @@ namespace Tripper {
                 Path.Combine(Inventory.User,"tripper","PluginManager");
             Directory.CreateDirectory(dataDir);
             config=ReadSettings();
+#if DOWNLOAD_DESKTOP_TEST
+            PrepareDownloadTrial();
+#endif
             Text="tripper plugin manager";
-            Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             AutoScaleMode=AutoScaleMode.Dpi;
             AutoScaleDimensions=new SizeF(96,96);
             BackColor=Color.FromArgb(238,245,255);
@@ -112,6 +120,19 @@ namespace Tripper {
             Activated+=(s,e)=>{if(started&&!testing)Emit("active",new{});};
             FormClosing+=Quitting;
             FormClosed+=(s,e)=>{shuttingDown.Cancel();client.Dispose();};
+        }
+        protected override void CreateHandle(){
+            // Form sets its own default icons after raising HandleCreated.
+            base.CreateHandle();
+            if(IsHandleCreated)windowIcons.Apply(Handle,DeviceDpi);
+        }
+        protected override void OnDpiChanged(DpiChangedEventArgs e){
+            base.OnDpiChanged(e);
+            if(IsHandleCreated)windowIcons.Apply(Handle,e.DeviceDpiNew);
+        }
+        protected override void OnHandleDestroyed(EventArgs e){
+            base.OnHandleDestroyed(e);
+            windowIcons.Dispose();
         }
         Settings ReadSettings(){
             if(testing || !File.Exists(SettingsFile))return new Settings();
@@ -169,6 +190,12 @@ namespace Tripper {
                     }
                 };
                 core.Navigate(Home);
+#if DOWNLOAD_DESKTOP_TEST
+                if(testing&&live){await ExerciseDownloads();return;}
+#endif
+#if PLUGIN_DESKTOP_TEST
+                if(testing && live){await ExercisePluginInstall();return;}
+#endif
                 if(testing){
                     ExitCode=2;
                     for(int i=0;i<180 && !IsDisposed;i++){
@@ -176,6 +203,7 @@ namespace Tripper {
                         if(!started||scanning)continue;
                         var result=await core.ExecuteScriptAsync(@"(() => {
                             if(!installed||!env.test||env.os!=='win'||tab!=='all')return false
+                            if(env.installer?.id!==TPM.ids.grain||env.installer.bundle!=='flipper.vst3'||!env.installer.status)return false
                             if(!groups.all.length || !selectedFiles(groupsByID.get(TPM.ids.dexed)).length)return false
                             if(groups.tripper.length!==1||groups.tripper[0].id!==TPM.ids.grain||(!bundled.grain&&!grainListed()&&feedIDs.includes('grain')))return false
                             if(groups.tripper[0].installs.some(x=>TPM.identity(x)!==TPM.ids.grain))return false
@@ -251,14 +279,24 @@ namespace Tripper {
             return 28;
         }
         void Quitting(object sender,FormClosingEventArgs args){
-            if(installingManager && !allowQuit){args.Cancel=true;return;}
+            if((installingManager || pluginApplying) && !allowQuit){args.Cancel=true;return;}
             if(!allowQuit&&download!=null){
                 args.Cancel=true;
-                if(closing)return;
-                if(MessageBox.Show(Tr("진행 중인 다운로드를 취소하고 종료할까요?","Cancel downloads and quit?"),"tripper",
-                    MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.No)return;
-                closing=true;
-                if(download!=null)download.Cancel();else{allowQuit=true;BeginInvoke(new Action(Close));}
+                if(closing||quitDecision!=null)return;
+                // The modal prompt pumps messages. Do not start an installation
+                // while the user is deciding whether to cancel this transfer.
+                quitDecision=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                try{
+                    string question=pluginBusy?Tr("설치를 취소하고 종료할까요?","Cancel installation and quit?"):
+                        Tr("진행 중인 다운로드를 취소하고 종료할까요?","Cancel downloads and quit?");
+                    if(MessageBox.Show(this,question,"tripper",MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                    closing=true;
+                    if(download!=null)download.Cancel();else{allowQuit=true;BeginInvoke(new Action(Close));}
+                }finally{
+                    quitDecision.SetResult(closing);
+                    quitDecision=null;
+                }
                 return;
             }
             closing=true;
@@ -295,13 +333,15 @@ namespace Tripper {
             } catch(Exception e) when(e is IOException || e is ArgumentException || e is NotSupportedException) {return false;}
         }
         Map Paths(){
-            return new Map{{"standard",Inventory.Standard},{"download",Destination},{"changed",!string.IsNullOrEmpty(config.download)},{"folders",config.folders}};
+            return new Map{{"standard",Inventory.Standard},{"download",Destination},{"changed",!string.IsNullOrEmpty(config.download)},{"folders",config.folders},
+                {"downloadTickets",downloadFiles.Select(f=>f.Ticket).ToArray()}};
         }
         void EmitPaths(){
+            ReadDownloadHistory();
             Save();Emit("paths",Paths());
         }
         void Choose(string kind){
-            if(testing || (kind=="download"&&download!=null))return;
+            if(testing || (kind=="download"&&(download!=null||openingDownload)))return;
             bool receiving=kind=="download";
             using(var dialog=new FolderBrowserDialog()){
                 dialog.ShowNewFolderButton=receiving;
@@ -320,17 +360,28 @@ namespace Tripper {
                 EmitPaths();
             }
         }
-        async Task Scan(){
-            if(scanning){pending=true;return;}
+        async Task Scan(bool afterPlugin=false){
+            if(scanning || (pluginBusy&&!afterPlugin)){pending=true;return;}
             do{
                 pending=false;scanning=true;
                 Emit("scanning",new{});
                 var custom=config.folders;
                 var next=new Inventory();
-                try{await Task.Run(()=>next.Scan(Inventory.Standard.Concat(custom),custom));}
+                object installer=null;
+                try{
+                    await Task.Run(()=>{
+                        next.Scan(Inventory.Standard.Concat(custom),custom,pluginTarget.Backups);
+                        installer=pluginTarget.Capability(next);
+                    });
+                    Emit("inventory",new{items=next.Items,warnings=next.Warnings,installer});
+                    inventory=next;
+                }catch(Exception){
+                    // Keep the previous inventory and its reveal tokens together.
+                    // A post-install scan failure must still reach the installer.
+                    Emit("scanFailed",new{});
+                    if(afterPlugin)throw;
+                }
                 finally{scanning=false;}
-                inventory=next;
-                Emit("inventory",new{items=next.Items,warnings=next.Warnings});
             }while(pending&&!closing);
         }
         static string Value(Map msg,string key){
@@ -348,7 +399,8 @@ namespace Tripper {
                 string hash=Value(msg,"hash");
                 var token=download.Token;
                 var result=await Task.Run(()=>new Transfer(client).Fetch(url,limit,hash,dest,bytes=>((IProgress<long>)progress).Report(bytes),token));
-                Emit("download",new{id,result.name,result.error,result.hash,result.bytes});
+                var ticket=RememberDownload(dest,url,result);
+                Emit("download",new{id,result.name,result.error,result.hash,result.bytes,ticket});
             } finally{
                 download.Dispose();download=null;
                 if(closing){allowQuit=true;BeginInvoke(new Action(Close));}
@@ -369,7 +421,7 @@ namespace Tripper {
         }
         async Task ApplyManager(){
             var release=managerRelease;
-            if(testing || download!=null || reporting || checkingManager || release==null || !release.Available){
+            if(testing || download!=null || openingDownload || reporting || checkingManager || release==null || !release.Available){
                 Emit("managerDone",new{error="busy"});return;
             }
             ManagerInstall plan=null;
@@ -453,6 +505,7 @@ namespace Tripper {
                     case "init":
                         if(started)return;
                         started=true;
+                        ReadDownloadHistory();
                         var ready=Paths();
                         ready["os"]="win";ready["arch"]="x64";ready["system"]=Environment.OSVersion.Version.ToString();
                         ready["prefs"]=config.prefs;ready["test"]=testing;
@@ -473,7 +526,12 @@ namespace Tripper {
                     case "feed":await Feed(id);break;
                     case "notice":await Notice(id,Value(msg,"version"));break;
                     case "download":await StartDownload(msg,id);break;
-                    case "cancel":if(!fetchingManager)download?.Cancel();break;
+                    case "cancel":if(!fetchingManager&&!pluginBusy)download?.Cancel();break;
+                    case "installPlugin":await InstallPlugin(msg,id);break;
+                    case "cancelPlugin":if(pluginBusy&&!pluginApplying&&id==pluginJob)download?.Cancel();break;
+                    case "showPluginBackup":
+                        if(!pluginBusy&&previousBundle!=null)Reveal(previousBundle);
+                        break;
                     case "reveal":
                         if(inventory.Locations.TryGetValue(id,out string file))Reveal(file);
                         else Emit("error",new{error="gone"});break;
@@ -486,7 +544,9 @@ namespace Tripper {
                             config.folders=config.folders.Where((root,n)=>n!=index).ToArray();EmitPaths();await Scan();
                         }break;
                     case "defaultDownload":
-                        if(download==null){config.download="";EmitPaths();}break;
+                        if(download==null&&!openingDownload){config.download="";EmitPaths();}break;
+                    case "openPackage":await OpenDownload(id);break;
+                    case "forgetPackages":ForgetDownloads();break;
                     case "showDownload":
                         if(testing)return;
                         if(id.Length==0){Directory.CreateDirectory(NativePath.Extended(Destination));Reveal(Destination,true);}
