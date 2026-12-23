@@ -2,6 +2,8 @@
 
 The first public portable Windows build is 0.2.1 build 26. The [build inputs](https://github.com/arcadiatripper/tripper-plugin-manager/tree/99e3efef375d9e68dd4dadce184738d5a8f20553), [Windows run](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275264308) and [Mac run](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51275259629) identify its exact source. The version tag predates this maintenance build. Use the build-specific pins to verify the assets. Publishing a release and signing its in-app announcement are separate operations.
 
+Build 27 adds the macOS flipper installer. The [Windows build](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51291443128) used `30b2fb7`. The [Intel and Apple Silicon build](https://github.com/arcadiatripper/tripper-plugin-manager/actions/runs/51293032866) used `6270d54`, which only splits a Swift test expression. See `tools/releases/0.2.1-27.sha256` for the verified release pair.
+
 ## Windows publisher signing status
 
 The [Code signing policy](signpath/CODE-SIGNING.md) is a draft. No SignPath application or Windows signing step is active. Before a future request, complete the [rights and operator checklist](signpath/README.ko.md) and verify the [GitHub origin and exact files](signpath/VERIFICATION.ko.md). After any Windows signing step, retest the returned EXE and recompute both its size and digest before approving the pair. The Mac update announcement requires separate authorization.

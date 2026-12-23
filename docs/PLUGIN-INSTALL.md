@@ -2,7 +2,7 @@
 
 ## Scope
 
-The first reviewed package is [flipper 0.9.0 Beta for Windows x64](https://github.com/arcadiatripper/flipper-sampler/releases/tag/v0.9.0-beta). For the user-facing instructions see [Getting started](START.md). Third-party products retain the existing manual workflow. See [Mac development build](#mac-development-build) for flipper on Mac.
+The first reviewed package is [flipper 0.9.0 Beta for Windows x64](https://github.com/arcadiatripper/flipper-sampler/releases/tag/v0.9.0-beta). For the user-facing instructions see [Getting started](START.md). Third-party products retain the existing manual workflow. See [Mac build](#mac-build) for flipper on Mac.
 
 ## From selection to rescan
 
@@ -30,7 +30,7 @@ Run from a standard user account on Windows x64 with WebView2 and the .NET 10 SD
 
 Review the official source and release assets, expected bundle layout, identity metadata and licensing first. Record the exact archive size and SHA-256, every allowed path, every file size and digest, and the supported platform. Keep the catalog and scanner in sync. Review version comparisons, eligibility, rollback and manual fallback in both languages. Extend the native product selection and the UI capability check together, then repeat the isolated installation and audio host checks. A new release or catalog entry alone cannot authorize a new package.
 
-## Mac development build
+## Mac build
 
 The Mac host accepts only the bundled flipper 0.9.0 Beta recipe. The native confirmation shows the source, size, integrity check and user destinations. The download runs in a private temporary folder. The installer verifies the pinned bytes before listing the ZIP and reads regular bundle files through stdout. It never runs the archive's scripts. macOS quarantine applies to all three staged bundles.
 
